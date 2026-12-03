@@ -69,9 +69,11 @@ class Shortcuts:
         if isinstance(shortcut, FormShortcut):
             self.open = index
             return
-        self.reports[index] = report_card(index, shortcut.label, self.fetched(shortcut))
+        title, texts = self.fetched(shortcut)
+        self.reports[index] = report_card(index, title, texts)
 
-    def fetched(self, report: ReportShortcut) -> list[str]:
+    # the card's title and its texts: the report's groups, or why it could not be loaded
+    def fetched(self, report: ReportShortcut) -> tuple[str, list[str]]:
         headers = {"Authorization": f"Bearer {self.keys[report.key_env]}"}
         try:
             with httpx.Client(transport=self.transport, timeout=TIMEOUT_SECONDS) as client:
@@ -79,8 +81,9 @@ class Shortcuts:
             found = Report.model_validate(answer.json())
         except (httpx.HTTPError, ValueError) as error:
             logger.warning(f"The shortcut {report.label} could not load {report.url}: {error!r}")
-            return [UNLOADED.format(label=report.label, reason=str(error).splitlines()[0])]
-        return [group_text(group) for group in found.groups]
+            return report.label, [UNLOADED.format(label=report.label, reason=str(error).splitlines()[0])]
+        title = report.label if found.day is None else f"{report.label} · {found.day.isoformat()}"
+        return title, [group_text(group) for group in found.groups]
 
     # the filled-in request, or None while a field is empty
     def request(self, index: int, context: dict[str, Any]) -> str | None:

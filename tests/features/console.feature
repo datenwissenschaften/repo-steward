@@ -71,6 +71,7 @@ Feature: The owner talks to the steward in their own console
     When the owner presses the shortcut "Yesterday's numbers"
     Then a card shows each number with its 7-day average and its change
     And a good move is green, a bad move is red and a flat one is grey
+    And a missing value shows as a dash and a rise from zero shows its arrow without a percentage
     And the numbers service was asked with its bearer key
 
   Scenario: A table report shows a line per row

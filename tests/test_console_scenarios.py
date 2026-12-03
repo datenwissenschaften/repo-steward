@@ -90,7 +90,9 @@ NUMBERS = ReportShortcut(kind="report", label="Yesterday's numbers", url=NUMBERS
 SHORTCUTS = (NEW_TEST, NUMBERS)
 
 
-def metric(label: str, values: tuple[float, float, float], direction: str, good_when: str, unit: str) -> dict[str, Any]:
+def metric(
+    label: str, values: tuple[float | None, float | None, float | None], direction: str, good_when: str, unit: str
+) -> dict[str, Any]:
     yesterday, rolling, change = values
     return {
         "label": label,
@@ -115,18 +117,21 @@ DAILY = {
             "items": [
                 metric("Lab spend", (6.5, 5.0, 30.0), "up", "down", "USD"),
                 metric("Call-to-action click rate", (3.1, 3.05, 2.0), "flat", "up", "%"),
+                metric("Records broken", (2.0, 0.29, None), "up", "up", ""),
+                metric("Downtime of the worst monitor", (None, 4.0, None), "flat", "down", "min"),
             ],
         },
     ],
 }
 AB_TESTS = {
+    "day": None,
     "groups": [
         {
             "name": "cta_copy · visit · running",
             "columns": ["Variant", "Visitors", "Goal rate", "Lift"],
             "rows": [["watch_live", 1204, "3.1%", None], ["beat_the_ai", 1190, "3.6%", "+16%"]],
         }
-    ]
+    ],
 }
 
 
@@ -502,7 +507,7 @@ def not_sent(world: dict[str, Any]) -> None:
 @then("a card shows each number with its 7-day average and its change")
 def numbers_card(world: dict[str, Any]) -> None:
     shown = shown_text(world, "report-1")
-    assert "**Yesterday's numbers**" in shown and "**Audience**" in shown
+    assert "**Yesterday's numbers · 2026-12-03**" in shown and "**Audience**" in shown
     assert "Twitch average viewers: **12** · 7-day 10.5 · 🟢 ▲ +20%" in shown
 
 
@@ -511,6 +516,13 @@ def coloured(world: dict[str, Any]) -> None:
     shown = shown_text(world, "report-1")
     assert "Lab spend: **6.5 USD** · 7-day 5 USD · 🔴 ▲ +30%" in shown
     assert "Call-to-action click rate: **3.1%** · 7-day 3.05% · ⚪ ▬ +2%" in shown
+
+
+@then("a missing value shows as a dash and a rise from zero shows its arrow without a percentage")
+def dashes(world: dict[str, Any]) -> None:
+    shown = [line.rstrip() for line in shown_text(world, "report-1").splitlines()]
+    assert "Records broken: **2** · 7-day 0.29 · 🟢 ▲" in shown
+    assert "Downtime of the worst monitor: **\u2013** · 7-day 4 min · ⚪ ▬" in shown
 
 
 @then("the numbers service was asked with its bearer key")
@@ -522,7 +534,7 @@ def asked_with_key(world: dict[str, Any]) -> None:
 def table_card(world: dict[str, Any]) -> None:
     shown = shown_text(world, "report-1")
     assert "**cta_copy · visit · running**" in shown
-    assert "**watch_live** · Visitors 1,204 · Goal rate 3.1% · Lift —" in shown
+    assert "**watch_live** · Visitors 1,204 · Goal rate 3.1% · Lift \u2013" in shown
     assert "**beat_the_ai** · Visitors 1,190 · Goal rate 3.6% · Lift +16%" in shown
 
 

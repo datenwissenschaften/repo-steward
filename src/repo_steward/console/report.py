@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -5,7 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 Way = Literal["up", "down"]
 ARROWS = {"up": "▲", "down": "▼", "flat": "▬"}
 GOOD, BAD, FLAT = "🟢", "🔴", "⚪"
-MISSING = "—"
+# an en dash, written as its escape so the source has no character that looks like a hyphen
+MISSING = "\u2013"
 ATTACHED_UNITS = ("%",)
 Cell = str | float | None
 
@@ -41,9 +43,9 @@ class Table(Shape):
         return self
 
 
-# a service may add keys of its own at the top, such as the day it reports on; the card shows only the groups
-class Report(BaseModel):
-    model_config = ConfigDict(extra="ignore", frozen=True)
+# the day the numbers are for joins the card's title; null when the report is not about one day
+class Report(Shape):
+    day: date | None
     groups: list[Metrics | Table]
 
 
@@ -59,11 +61,15 @@ def amount(value: float | None, unit: str) -> str:
     return f"{number(value)} {unit}"
 
 
+# a rise from a week of zeros has a direction but no percentage
 def change(metric: Metric) -> str:
-    if metric.direction is None or metric.change_percent is None:
+    if metric.direction is None:
         return MISSING
     colour = FLAT if metric.direction == "flat" else GOOD if metric.direction == metric.good_when else BAD
-    return f"{colour} {ARROWS[metric.direction]} {f'{metric.change_percent:+,.1f}'.removesuffix('.0')}%"
+    shown = f"{colour} {ARROWS[metric.direction]}"
+    if metric.change_percent is None:
+        return shown
+    return f"{shown} {f'{metric.change_percent:+,.1f}'.removesuffix('.0')}%"
 
 
 def metric_line(metric: Metric) -> str:

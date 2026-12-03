@@ -8,7 +8,7 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ### Added
 
-- Shortcuts in the console: `console.shortcuts` puts buttons under the New request box. A form shortcut opens its fields inline (text, long text or a choice) and sends its filled-in `request` template as a new thread; a report shortcut fetches a URL with a bearer key from the environment variable `key_env` and shows the JSON as a card, its numbers with their 7-day average and a green, red or grey change, or its tables a line per row. A failed fetch shows its reason on the card.
+- Shortcuts in the console: `console.shortcuts` puts buttons under the New request box. A form shortcut opens its fields inline (text, long text or a choice) and sends its filled-in `request` template as a new thread; a report shortcut fetches a URL with a bearer key from the environment variable `key_env` and shows the JSON as a card titled with the report's day, its numbers with their 7-day average and a green, red or grey change (– for a missing value, the arrow alone for a change without a percentage), or its tables a line per row. A failed fetch shows its reason on the card.
 
 ### Changed
 
