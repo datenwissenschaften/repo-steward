@@ -13,6 +13,7 @@ from repo_steward.environment import redacted
 API_URL = "https://api.github.com"
 TIMEOUT_SECONDS = 60.0
 MAIN = "main"
+PULL_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)")
 RUNS_READ = 30
 MAIN_RUNS_ATTEMPTS = 2
 PAGE_SIZE = 100

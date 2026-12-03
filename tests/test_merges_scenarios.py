@@ -5,10 +5,10 @@ from typing import Any
 import pytest
 from pytest_bdd import given, scenarios, then, when
 
+from repo_steward.console.lifecycle import MERGED_NOTE
 from repo_steward.inbox import Inbox
-from repo_steward.interface.lifecycle import MERGED_NOTE
 from repo_steward.merges import OWNER_MERGE_NOTE, Merges
-from tests.test_inbox import OWNER, PULL_REQUEST, FakeDiscord, posted, said
+from tests.test_inbox import PULL_REQUEST, notes
 from tests.test_merges import GREEN, HEAD, PULL, RED, FakeGithub, checked, held, watcher
 
 scenarios("merges.feature")
@@ -23,7 +23,6 @@ def desk(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Desk:
 
 @given("the steward opened a pull request for the owner's thread")
 def opened(desk: Desk) -> None:
-    desk["discord"] = FakeDiscord(desk["monkeypatch"], [posted("101", OWNER, "Make the HUD clock bigger")])
     desk["github"] = FakeGithub(desk["monkeypatch"], [])
 
 
@@ -62,7 +61,7 @@ def check(desk: Desk) -> None:
 @then("the pull request is merged and its thread is told")
 def merged(desk: Desk) -> None:
     assert desk["github"].merged == [7]
-    assert said("101", MERGED_NOTE.format(url=PULL_REQUEST)) in desk["discord"].written()
+    assert MERGED_NOTE.format(url=PULL_REQUEST) in notes(desk["inbox"], "101")
 
 
 @then("the pull request is closed and the thread is queued again with the log")
@@ -82,5 +81,5 @@ def not_merged(desk: Desk) -> None:
 @then("the thread hears once that it needs the owner's merge")
 def owner_told(desk: Desk) -> None:
     checked(desk["watch"])
-    note = said("101", OWNER_MERGE_NOTE.format(url=PULL_REQUEST, paths=".github/workflows/ci.yml"))
-    assert [call for call in desk["discord"].written() if call == note] == [note]
+    note = OWNER_MERGE_NOTE.format(url=PULL_REQUEST, paths=".github/workflows/ci.yml")
+    assert notes(desk["inbox"], "101").count(note) == 1

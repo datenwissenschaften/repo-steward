@@ -5,7 +5,7 @@ from claude_agent_sdk import ClaudeAgentOptions
 from loguru import logger
 
 from repo_steward.agent import work
-from repo_steward.interface.brief import MESSAGE_LENGTH
+from repo_steward.console.brief import MESSAGE_LENGTH
 from repo_steward.issues import Issue, plain_summary
 from repo_steward.limits import UsageLimit
 from repo_steward.sessions import Sessions

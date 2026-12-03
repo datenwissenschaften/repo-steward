@@ -4,9 +4,9 @@ from collections.abc import Callable
 import httpx
 from loguru import logger
 
+from repo_steward.backend import Backend
+from repo_steward.console.lifecycle import DENIED_NOTE
 from repo_steward.enablings import Enablings
-from repo_steward.interface.clicks import DiscordClicks
-from repo_steward.interface.lifecycle import DENIED_NOTE
 from repo_steward.ops import Ops
 from repo_steward.proposals import ENABLE, Proposal, Proposals
 from repo_steward.threads import Threads
@@ -17,7 +17,7 @@ APPROVAL_FAILURES = (httpx.HTTPError, OSError, ValueError)
 OpsIn = Callable[[str], Ops]
 
 
-def approve(proposals: Proposals, enablings: Enablings, backend: DiscordClicks, ops_in: OpsIn, proposal: str) -> None:
+def approve(proposals: Proposals, enablings: Enablings, backend: Backend, ops_in: OpsIn, proposal: str) -> None:
     found = proposals.read(proposal)
     running = f"{APPROVING}{proposal}"
     if found is None or any(thread.name == running for thread in threading.enumerate()):
@@ -30,8 +30,8 @@ def approve(proposals: Proposals, enablings: Enablings, backend: DiscordClicks, 
         threading.Thread(target=run_approved, args=arguments, name=running, daemon=True).start()
 
 
-# the ssh call may take minutes, so it runs beside the button loop; a step that ran is deleted, whatever its exit code
-def run_approved(proposals: Proposals, backend: DiscordClicks, ops_in: OpsIn, proposal: Proposal) -> None:
+# the ssh call may take minutes, so it runs beside the loop; a step that ran is deleted, whatever its exit code
+def run_approved(proposals: Proposals, backend: Backend, ops_in: OpsIn, proposal: Proposal) -> None:
     try:
         ops_in(proposal.thread).send(proposal.host, proposal.words, (backend.approval(proposal.id),))
     except APPROVAL_FAILURES as error:

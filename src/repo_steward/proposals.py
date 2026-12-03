@@ -1,11 +1,9 @@
 import json
-import secrets
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from repo_steward.state import saved
 
-ID_BYTES = 4
 ENABLE = "enable"
 SUFFIX = ".json"
 
@@ -17,10 +15,6 @@ class Proposal:
     host: str
     words: tuple[str, ...]
     reason: str
-
-
-def new_id() -> str:
-    return secrets.token_hex(ID_BYTES)
 
 
 def read(path: Path) -> Proposal:

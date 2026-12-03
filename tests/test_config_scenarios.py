@@ -68,9 +68,10 @@ def owner_path(loaded: Loaded) -> None:
     assert "deploy/maintainer/setup.sh".startswith(config_of(loaded).repository.owner_paths)
 
 
-@then("the Discord channel comes from the environment")
-def channel_from_environment(loaded: Loaded) -> None:
-    assert config_of(loaded).discord.channel == "1100000000000000001"
+@then("the console admits only the owner from the environment")
+def owner_from_environment(loaded: Loaded) -> None:
+    assert config_of(loaded).console.owner == "1100000000000000002"
+    assert config_of(loaded).console.url == "https://steward.retrospeedlab.com"
 
 
 @then(parsers.parse("it refuses to start, naming {name}"))

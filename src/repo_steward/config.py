@@ -2,13 +2,14 @@ import os
 import re
 from datetime import datetime, time, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 REFERENCE = re.compile(r"\$\{(\w+)\}")
 REPOSITORY = r"^[\w.-]+/[\w.-]+$"
+COLOR = r"^#[0-9a-fA-F]{6}$"
 
 
 class Section(BaseModel):
@@ -77,9 +78,19 @@ class Plans(Section):
     hold_url: str | None
 
 
-class Discord(Section):
-    channel: str = Field(pattern=r"^\d+$")
+class Theme(Section):
+    scheme: Literal["light", "dark"]
+    accent: str = Field(pattern=COLOR)
+    on_accent: str = Field(pattern=COLOR)
+    background: str = Field(pattern=COLOR)
+    surface: str = Field(pattern=COLOR)
+    text: str = Field(pattern=COLOR)
+
+
+class Console(Section):
+    url: str = Field(pattern=r"^https://[\w.-]+(:\d+)?$")
     owner: str = Field(pattern=r"^\d+$")
+    theme: Theme | None
 
 
 class Bugsink(Section):
@@ -99,7 +110,7 @@ class Config(Section):
     quiet: QuietWindows
     backend: Backend
     plans: Plans
-    discord: Discord
+    console: Console
     bugsink: Bugsink | None
     ops: Ops | None
 

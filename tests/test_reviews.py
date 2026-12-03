@@ -53,9 +53,9 @@ def test_claude_reviews_what_codex_wrote_and_only_its_json_approval_counts(
 
 def test_only_an_alert_of_a_code_component_is_a_coding_fix() -> None:
     shown = {
-        "b1": Shown("700", "700", "RETRO-SPEEDLAB-BACKEND-493", "ValueError", "error", "s"),
-        "o1": Shown("800", "800", "RETRO-SPEEDLAB-OPS-14", "Spark stream lag", "error", "s"),
-        "i1": Shown("850", "850", "DATENWISSENSCHAFTEN-INFRASTRUCTURE-2", "Vaultwarden new device", "error", "s"),
+        "b1": Shown("700", 0, "RETRO-SPEEDLAB-BACKEND-493", "ValueError", "error", "s"),
+        "o1": Shown("800", 0, "RETRO-SPEEDLAB-OPS-14", "Spark stream lag", "error", "s"),
+        "i1": Shown("850", 0, "DATENWISSENSCHAFTEN-INFRASTRUCTURE-2", "Vaultwarden new device", "error", "s"),
     }
 
     assert (

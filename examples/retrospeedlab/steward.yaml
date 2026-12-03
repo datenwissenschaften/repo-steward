@@ -37,9 +37,18 @@ backend:
   record_runs: true
 plans:
   hold_url: https://api.retrospeedlab.com/autonomy/switch
-discord:
-  channel: ${DISCORD_MAINTAINER_CHANNEL}
+# the owner's console on its own vhost; only the owner's Discord account signs in
+console:
+  url: https://steward.retrospeedlab.com
   owner: ${DISCORD_OWNER_ID}
+  # RetroSpeedLab's colours: brass on ink
+  theme:
+    scheme: dark
+    accent: "#e6b85c"
+    on_accent: "#120f12"
+    background: "#120f12"
+    surface: "#1d171c"
+    text: "#fff8e8"
 bugsink:
   url: ${BUGSINK_API_BASE}
   team: ${BUGSINK_TEAM_ID}

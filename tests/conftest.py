@@ -9,7 +9,6 @@ from repo_steward.config import Config, load_config
 EXAMPLE = Path(__file__).parents[1] / "examples" / "retrospeedlab" / "steward.yaml"
 TABLE = Path(__file__).with_name("fixtures") / "verbs.toml"
 PRIVATE = {
-    "DISCORD_MAINTAINER_CHANNEL": "1100000000000000001",
     "DISCORD_OWNER_ID": "1100000000000000002",
     "BUGSINK_API_BASE": "https://bugs.example.com/api/canonical/0",
     "BUGSINK_TEAM_ID": "team",

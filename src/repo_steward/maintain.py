@@ -12,13 +12,12 @@ from loguru import logger
 
 from repo_steward import codex
 from repo_steward.agent import PROJECT_SETTINGS, SKILLS, install_skills, options, work
+from repo_steward.backend import Backend
 from repo_steward.bugsink import ALLOWED_TOOLS, SERVER_NAME, Bugsink, bugsink_server
 from repo_steward.config import Config
-from repo_steward.discord import Channel
 from repo_steward.environment import (
     BACKEND_KEY,
     BUGSINK_TOKEN,
-    DISCORD_TOKEN,
     GITHUB_TOKEN,
     LOG_LEVEL,
     WORKSPACE,
@@ -27,8 +26,6 @@ from repo_steward.environment import (
 )
 from repo_steward.followups import Outcome
 from repo_steward.github import open_pull_request
-from repo_steward.interface.brief import brief
-from repo_steward.interface.clicks import DiscordClicks
 from repo_steward.ops import SERVER_NAME as OPS_SERVER
 from repo_steward.ops import Ops, host_ops, merged_table, ops_server, tool_names
 from repo_steward.prompt import render
@@ -90,6 +87,16 @@ class Proposed:
             return
         logger.success(line)
         self.pull_requests.append(url)
+
+
+# where a session reports: the thread its ops steps and proposals belong to, and how a line reaches it
+@dataclass(slots=True, frozen=True)
+class Where:
+    thread: str | None
+    say: Callable[[str], object]
+
+
+NOWHERE = Where(None, logger.info)
 
 
 @dataclass(slots=True, frozen=True)
@@ -157,32 +164,26 @@ def propose(
     return found
 
 
-def say_in(config: Config, thread: str | None) -> Callable[[str], object]:
-    if thread is None:
-        return logger.info
-    post = Channel(secret(DISCORD_TOKEN), config.discord.channel).inside(thread).post
-    return lambda text: post(brief(text))
-
-
 def servers(config: Config, bugsink: Bugsink | None, ops: Ops | None, thread: str | None) -> dict[str, McpServerConfig]:
     found: dict[str, McpServerConfig] = {}
     if bugsink is not None:
         found[SERVER_NAME] = bugsink_server(bugsink)
     if ops is not None:
-        backend = DiscordClicks(config.backend.url, secret(BACKEND_KEY))
+        backend = Backend(config.backend.url, secret(BACKEND_KEY))
         found[OPS_SERVER] = ops_server(ops, Proposals(WORKSPACE / PROPOSALS_DIR), backend, thread)
     return found
 
 
 def claude_session(
-    config: Config, token: str, request: str, cwd: Path, report: Path, bugsink: Bugsink | None, thread: str | None
+    config: Config, token: str, request: str, paths: tuple[Path, Path], bugsink: Bugsink | None, where: Where
 ) -> str | None:
+    cwd, report = paths
     readable = (*config.sessions.readable, report.parent)
     ops = None
     if config.ops is not None:
-        ops = host_ops(merged_table(token, config.repository.name, config.ops.table), say_in(config, thread))
+        ops = host_ops(merged_table(token, config.repository.name, config.ops.table), where.say)
     tools = [*(ALLOWED_TOOLS if bugsink is not None else []), *([] if ops is None else tool_names(ops.table))]
-    agent_options = options(config, cwd, readable, servers(config, bugsink, ops, thread), tools)
+    agent_options = options(config, cwd, readable, servers(config, bugsink, ops, where.thread), tools)
     return asyncio.run(work(request, agent_options, config.sessions.minutes))
 
 
@@ -197,7 +198,7 @@ def bugsink_of(config: Config) -> Bugsink | None:
     return None if config.bugsink is None else Bugsink(config.bugsink, secret(BUGSINK_TOKEN))
 
 
-def session(config: Config, stamp: str, message: str | None, thread: str | None, issue: str | None) -> Outcome:
+def session(config: Config, stamp: str, message: str | None, where: Where, issue: str | None) -> Outcome:
     codex.require_agent_sign_in()
     token = secret(GITHUB_TOKEN)
     bugsink = bugsink_of(config)
@@ -210,7 +211,7 @@ def session(config: Config, stamp: str, message: str | None, thread: str | None,
     install_skills(SKILLS, product, cwd)
     request = render(config, repo, token, message, report)
     if issue is None or bugsink is None:
-        summary = claude_session(config, token, request, cwd, report, bugsink, thread)
+        summary = claude_session(config, token, request, (cwd, report), bugsink, where)
         author = Author(CLAUDE_FOOTER, codex.review)
     else:
         summary = codex_session(config, request, cwd, bugsink, issue)
@@ -224,7 +225,7 @@ def session(config: Config, stamp: str, message: str | None, thread: str | None,
     return Outcome(tuple(found.pull_requests), tuple(found.dropped), summary)
 
 
-def maintain(config: Config, message: str | None, thread: str | None, issue: str | None) -> Outcome | None:
+def maintain(config: Config, message: str | None, where: Where, issue: str | None) -> Outcome | None:
     for directory in (MIRRORS_DIR, LOGS_DIR):
         (WORKSPACE / directory).mkdir(parents=True, exist_ok=True)
     with (WORKSPACE / LOCK_FILE).open("w") as lock:
@@ -235,4 +236,4 @@ def maintain(config: Config, message: str | None, thread: str | None, issue: str
             return None
         stamp = datetime.now(UTC).strftime(STAMP)
         setup_logging(LOG_LEVEL, WORKSPACE / LOGS_DIR / f"{stamp}.log")
-        return session(config, stamp, message, thread, issue)
+        return session(config, stamp, message, where, issue)

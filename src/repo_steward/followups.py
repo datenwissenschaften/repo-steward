@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from repo_steward.interface.lifecycle import DONE_MARK, OPENED_NOTE, OWNER_NOTE, REASON_LENGTH, RETRY_NOTE
+from repo_steward.console.lifecycle import DONE_MARK, OPENED_NOTE, OWNER_NOTE, REASON_LENGTH, RETRY_NOTE
 from repo_steward.state import VERIFY, Request
 from repo_steward.threads import Threads
 
