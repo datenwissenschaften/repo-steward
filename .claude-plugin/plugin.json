@@ -4,7 +4,7 @@
   "description": "The maintainer skills of repo-steward: fix a bug, triage CI, focused TDD, review, debugging, server ops and the owner's requests.",
   "license": "MIT",
   "author": {
-    "name": "datenwissenschaften"
+    "name": "Dr. Franke Datenwissenschaften OÜ"
   },
   "skills": "./src/repo_steward/skills/"
 }

@@ -8,7 +8,12 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 - A documentation site at [docs.datenwissenschaften.com/repo-steward](https://docs.datenwissenschaften.com/repo-steward/): getting started, the maintainer loop, the console, the producer API, every configuration key and the RetroSpeedLab case study.
 
-## [0.2.0] - Unreleased
+### Changed
+
+- The package and its Claude Code plugin name Dr. Franke Datenwissenschaften OÜ as their author, the holder the license names.
+- The security policy supports the 0.2.x line.
+
+## [0.2.0] - 2026-12-03
 
 ### Added
 
