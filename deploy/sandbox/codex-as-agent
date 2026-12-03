@@ -1,0 +1,2 @@
+#!/bin/sh
+exec sudo --non-interactive --user=agent -- sh -c 'mkdir -p -m 0700 "$0" && CODEX_HOME="$0" exec /usr/local/bin/codex "$@"' /workspace/agent/codex "$@"

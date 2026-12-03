@@ -1,0 +1,2 @@
+#!/bin/sh
+exec sudo --non-interactive --user=agent -- /app/.venv/lib/python3.12/site-packages/claude_agent_sdk/_bundled/claude "$@"
