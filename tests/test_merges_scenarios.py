@@ -76,7 +76,7 @@ def queued_again(desk: Desk) -> None:
 @then("the pull request is not merged")
 def not_merged(desk: Desk) -> None:
     watch: Merges = desk["watch"]
-    assert desk["github"].merged == [] and watch.repository == "RetroSpeedLab/retro-speedlab-core"
+    assert desk["github"].merged == [] and watch.repository.name == "RetroSpeedLab/retro-speedlab-core"
 
 
 @then("the thread hears once that it needs the owner's merge")

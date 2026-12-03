@@ -40,6 +40,15 @@ def failures(runs: list[dict[str, Any]]) -> str:
     return "; ".join(f"{run['name']} {run['html_url']}" for run in runs if run["conclusion"] == "failure")
 
 
+def pull_threads(inbox: Inbox, histories: Histories) -> dict[str, str]:
+    return {
+        f"https://github.com/{repository}/pull/{number}": thread
+        for thread in inbox.threads.known
+        for said in histories.of(thread)
+        for repository, number in PULL_URL.findall(said.text)
+    }
+
+
 class Merges:
     def __init__(
         self,
@@ -54,8 +63,7 @@ class Merges:
         self.inbox = inbox
         self.proposals = proposals
         self.histories = histories
-        self.settings = repository
-        self.repository = repository.name
+        self.repository = repository
         self.table = table
         self.quiet = quiet
         self.token = token
@@ -69,17 +77,9 @@ class Merges:
         if now < self.due:
             return
         self.due = now + CHECK_EVERY
-        threads = self.threads()
-        for pull in own_pulls(self.token, self.repository, self.settings.branch_prefix):
-            self.check(self.repository, pull, threads.get(pull["html_url"], None), now)
-
-    def threads(self) -> dict[str, str]:
-        return {
-            f"https://github.com/{repository}/pull/{number}": thread
-            for thread in self.inbox.threads.known
-            for said in self.histories.of(thread)
-            for repository, number in PULL_URL.findall(said.text)
-        }
+        threads = pull_threads(self.inbox, self.histories)
+        for pull in own_pulls(self.token, self.repository.name, self.repository.branch_prefix):
+            self.check(self.repository.name, pull, threads.get(pull["html_url"], None), now)
 
     def check(self, repository: str, pull: dict[str, Any], thread: str | None, now: datetime) -> None:
         runs = workflow_runs(self.token, repository, pull["head"]["sha"])
@@ -120,8 +120,8 @@ class Merges:
 
     # shortcut: the held heads are kept in memory, so a restart tells the thread once more
     def owners(self, repository: str, pull: dict[str, Any], thread: str | None) -> bool:
-        owned = self.settings.owner_paths
-        paths = [path for path in pull_files(self.token, repository, pull["number"]) if path.startswith(owned)]
+        found = pull_files(self.token, repository, pull["number"])
+        paths = [path for path in found if path.startswith(self.repository.owner_paths)]
         if not paths:
             return False
         if pull["head"]["sha"] not in self.held:

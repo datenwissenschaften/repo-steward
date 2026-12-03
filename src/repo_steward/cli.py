@@ -101,7 +101,7 @@ def server_steps(
     )
 
     def ops_in(thread: str) -> Ops:
-        return host_ops(table, inbox.channel.inside(thread).post)
+        return host_ops(table, lambda text: inbox.threads.note(thread, text))
 
     return partial(approve, proposals, enablings, clicks, ops_in), (enablings.poll, drift.poll)
 
