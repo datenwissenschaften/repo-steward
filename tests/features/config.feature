@@ -1,0 +1,32 @@
+Feature: One validated configuration
+  Everything product-specific lives in one YAML file, loaded once; private values come from the environment.
+
+  Scenario: RetroSpeedLab's real setup loads
+    Given the vault has set the private values
+    When the steward loads examples/retrospeedlab/steward.yaml
+    Then it maintains datenwissenschaften/retro-speedlab-suite
+    And a pull request that touches deploy/ waits for the owner's merge
+    And the Discord channel comes from the environment
+
+  Scenario: A private value the environment lacks stops the steward
+    Given the vault has not set DISCORD_OWNER_ID
+    When the steward loads examples/retrospeedlab/steward.yaml
+    Then it refuses to start, naming DISCORD_OWNER_ID
+
+  Scenario: A key the steward does not know stops the steward
+    Given the vault has set the private values
+    And the config carries the old key lab_starts
+    When the steward loads the config
+    Then it refuses to start, naming lab_starts
+
+  Scenario: An unquoted quiet-window start stops the steward
+    Given the vault has set the private values
+    And the quiet window starts at 1:35 without quotes
+    When the steward loads the config
+    Then it refuses to start, naming the quoted time
+
+  Scenario: A quiet window holds back merges while it lasts
+    Given a quiet window that starts at 13:35 for 45 minutes
+    Then 14:19 is quiet
+    And 14:20 is not quiet
+    And 01:40 is not quiet

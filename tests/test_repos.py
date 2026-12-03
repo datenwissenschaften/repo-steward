@@ -1,0 +1,117 @@
+import subprocess
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from repo_steward import repos
+from repo_steward.repos import (
+    Repo,
+    changed,
+    collect,
+    discard,
+    failing_check,
+    listed_checks,
+    mirror_git,
+    prepare,
+    push,
+    read_as_agent,
+    rules_checks,
+    title,
+)
+
+BRANCH = "maintainer/run"
+RULES = """# AGENTS.md
+
+## Checks
+
+All must pass before a commit:
+
+- `uv run --locked ruff check`
+- `uv run --locked pytest -q`
+- `gitleaks dir . --redact`
+
+## Python
+
+- `uv run something-else`
+"""
+IDENTITY = ["-c", "user.name=maintainer", "-c", "user.email=maintainer@example.com"]
+
+
+def run(path: Path, *arguments: str) -> str:
+    return subprocess.run(["git", *IDENTITY, *arguments], cwd=path, check=True, capture_output=True, text=True).stdout
+
+
+def commit(path: Path, name: str) -> None:
+    (path / name).write_text(name, encoding="utf-8")
+    run(path, "add", name)
+    run(path, "commit", "--quiet", "-m", f"fix: {name}")
+
+
+@pytest.fixture
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
+    monkeypatch.setattr(repos, "AS_AGENT", ())
+    origin = tmp_path / "origin.git"
+    run(tmp_path, "init", "--quiet", "--bare", "--initial-branch=main", str(origin))
+    seed = tmp_path / "seed"
+    run(tmp_path, "clone", "--quiet", str(origin), str(seed))
+    commit(seed, "app.py")
+    (seed / "AGENTS.md").write_text(RULES, encoding="utf-8")
+    run(seed, "add", "AGENTS.md")
+    run(seed, "commit", "--quiet", "-m", "docs: rules")
+    run(seed, "push", "--quiet", "origin", "HEAD:main")
+    mirror = tmp_path / "mirrors" / "work.git"
+    run(tmp_path, "clone", "--quiet", "--bare", str(origin), str(mirror))
+    work = Repo("owner/work", tmp_path / "agent" / "work", mirror, "AGENTS.md", ("true",))
+    prepare(work, BRANCH)
+    return work
+
+
+def test_the_agent_commit_reaches_github_through_the_mirror(repo: Repo) -> None:
+    commit(repo.path, "change.py")
+
+    reviewed = run(repo.path, "rev-parse", BRANCH).strip()
+    assert changed(repo, BRANCH)
+    collect(repo, BRANCH)
+    with pytest.raises(RuntimeError):
+        push(repo, "token", BRANCH, "0" * 40)
+    push(repo, "token", BRANCH, reviewed)
+
+    assert title(repo, BRANCH) == "fix: change.py"
+    assert mirror_git(repo, "ls-remote", "origin", BRANCH).split()[0] == reviewed
+
+
+def test_an_untouched_repository_has_no_change(repo: Repo) -> None:
+    assert not changed(repo, BRANCH)
+
+
+def test_a_discarded_run_leaves_main_checked_out(repo: Repo) -> None:
+    commit(repo.path, "change.py")
+    discard(repo, BRANCH)
+
+    assert not (repo.path / "change.py").exists()
+    assert BRANCH not in run(repo.path, "branch", "--list")
+
+
+def test_a_missing_report_reads_as_none(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(repos, "AS_AGENT", ())
+    report = tmp_path / "report.md"
+
+    assert read_as_agent(report) is None
+    report.write_text("The report", encoding="utf-8")
+    assert read_as_agent(report) == "The report"
+
+
+def test_a_check_that_runs_out_of_time_fails(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(repos, "CHECK_LIMIT", ("timeout", "1"))
+    assert failing_check(replace(repo, checks=("true", "sleep 5")), {}) == "sleep 5"
+    assert failing_check(repo, {}) is None
+
+
+def test_the_repository_is_checked_with_the_commands_its_rules_list_on_main(repo: Repo) -> None:
+    assert rules_checks(repo) == ("uv run --locked ruff check", "uv run --locked pytest -q", "gitleaks dir . --redact")
+
+
+def test_rules_without_checks_are_refused() -> None:
+    with pytest.raises(ValueError, match="no ## Checks"):
+        listed_checks("AGENTS.md", "# AGENTS.md\n\n## Python\n\n- `uv run x`\n")

@@ -1,0 +1,177 @@
+# The verb table RetroSpeedLab's maintainer agent runs on its two Dokku servers.
+user = "maintainer-ops"
+purpose = "retro-speedlab-ops"
+programs = ["/usr/bin/df", "/usr/bin/docker", "/usr/bin/dokku", "/usr/bin/du", "/usr/bin/journalctl", "/usr/bin/sha256sum"]
+hosts = ["main", "home-lab"]
+approval_seconds = 900
+output_characters = 12000
+step_seconds = 600
+
+[apps]
+list = ["/usr/bin/dokku", "apps:list"]
+header = "=====>"
+pattern = "[a-z0-9-]+"
+never = ["retro-speedlab-maintainer"]
+guarded = ["bugs", "retro-speedlab-experiments-postgres"]
+
+[limits.reads]
+calls = 60
+seconds = 3600
+
+[limits.repairs]
+calls = 3
+seconds = 3600
+
+[limits.approvals]
+calls = 6
+seconds = 3600
+
+[arguments.app]
+kind = "app"
+
+[arguments.restartable]
+kind = "restartable-app"
+
+[arguments.guarded]
+kind = "guarded-app"
+
+[arguments.lines]
+kind = "integer"
+minimum = 1
+maximum = 500
+
+[arguments.minutes]
+kind = "integer"
+minimum = 1
+maximum = 1440
+
+[arguments.unit]
+kind = "choice"
+values = ["docker", "containerd", "nginx", "ssh", "cron", "systemd-journald", "dokku-event-listener", "postgresql@16-main"]
+
+[arguments.builder_hours]
+kind = "integer"
+minimum = 24
+maximum = 8760
+
+[arguments.image_hours]
+kind = "integer"
+minimum = 72
+maximum = 8760
+
+[arguments.container_hours]
+kind = "integer"
+minimum = 24
+maximum = 8760
+
+[arguments.size]
+kind = "choice"
+values = ["200M", "500M", "1G"]
+
+[verbs.disk]
+class = "read"
+limit = "reads"
+about = "Free space of every local disk and the directories over 1 GB two levels under /var/lib and /var/log."
+arguments = []
+steps = [
+    ["/usr/bin/df", "-h", "--local", "--exclude-type=tmpfs", "--exclude-type=devtmpfs", "--exclude-type=overlay", "--exclude-type=squashfs", "--exclude-type=efivarfs"],
+    ["/usr/bin/du", "-xh", "--max-depth=2", "--threshold=1G", "/var/lib", "/var/log"],
+]
+
+[verbs.docker-usage]
+class = "read"
+limit = "reads"
+about = "Docker's disk use: images, containers, volumes and build cache, with what is reclaimable."
+arguments = []
+steps = [["/usr/bin/docker", "system", "df"]]
+
+[verbs.containers]
+class = "read"
+limit = "reads"
+about = "Every Docker container with its image, status and age."
+arguments = []
+steps = [["/usr/bin/docker", "ps", "--all"]]
+
+[verbs.gate-table]
+class = "read"
+limit = "reads"
+about = "The SHA-256 of the verb table this server's gate runs."
+arguments = []
+steps = [["/usr/bin/sha256sum", "/etc/ops-gate/verbs.toml"]]
+
+[verbs.app-status]
+class = "read"
+limit = "reads"
+about = "Dokku's process report of one app."
+arguments = ["app"]
+steps = [["/usr/bin/dokku", "ps:report", "{app}"]]
+
+[verbs.app-logs]
+class = "read"
+limit = "reads"
+about = "The last lines of one Dokku app's logs, at most 500."
+arguments = ["app", "lines"]
+steps = [["/usr/bin/dokku", "logs", "{app}", "--num", "{lines}"]]
+
+[verbs.journal]
+class = "read"
+limit = "reads"
+about = "The journal of one system unit over the last minutes, at most 1440."
+arguments = ["unit", "minutes"]
+steps = [["/usr/bin/journalctl", "--unit={unit}", "--since=-{minutes}min", "--lines=500", "--no-pager", "--output=short-iso"]]
+
+[verbs.prune-builder]
+class = "repair"
+limit = "repairs"
+about = "Delete Docker build cache unused for at least the given hours, 24 or more."
+arguments = ["builder_hours"]
+steps = [["/usr/bin/docker", "builder", "prune", "--all", "--force", "--filter", "until={builder_hours}h"]]
+
+[verbs.prune-images]
+class = "repair"
+limit = "repairs"
+about = "Delete Docker images no container uses that are older than the given hours, 72 or more."
+arguments = ["image_hours"]
+steps = [["/usr/bin/docker", "image", "prune", "--all", "--force", "--filter", "until={image_hours}h"]]
+
+[verbs.prune-containers]
+class = "repair"
+limit = "repairs"
+about = "Delete stopped Docker containers older than the given hours, 24 or more."
+arguments = ["container_hours"]
+steps = [["/usr/bin/docker", "container", "prune", "--force", "--filter", "until={container_hours}h"]]
+
+[verbs.restart]
+class = "repair"
+limit = "repairs"
+about = "Restart one Dokku app; never the maintainer, Bugsink or a database."
+arguments = ["restartable"]
+steps = [["/usr/bin/dokku", "ps:restart", "{restartable}"]]
+
+[verbs.kafka-topics]
+class = "repair"
+limit = "repairs"
+about = "Home Lab only: create the Kafka topics of the lakehouse config that are missing; existing topics stay as they are."
+arguments = []
+steps = [["/usr/bin/docker", "exec", "retro-speedlab-lakehouse.airflow.1", "python", "-m", "retrospeedlab.lake", "topics", "src/retrospeedlab/lake/config.yaml"]]
+
+[verbs.retire]
+class = "approval"
+limit = "approvals"
+about = "Retire the old containers Dokku keeps after deploys."
+arguments = []
+steps = [["/usr/bin/dokku", "ps:retire"]]
+
+[verbs.vacuum-journal]
+class = "approval"
+limit = "approvals"
+about = "Shrink the system journal to the given size: 200M, 500M or 1G."
+arguments = ["size"]
+steps = [["/usr/bin/journalctl", "--vacuum-size={size}"]]
+
+[verbs.restart-guarded]
+class = "approval"
+limit = "approvals"
+about = "Restart Bugsink or a database app."
+arguments = ["guarded"]
+steps = [["/usr/bin/dokku", "ps:restart", "{guarded}"]]

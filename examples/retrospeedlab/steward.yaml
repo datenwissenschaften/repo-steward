@@ -1,0 +1,50 @@
+# RetroSpeedLab's steward: the maintainer of retro-speedlab-suite.
+# ${NAME} reads an environment variable; private ids live in the vault, never in this file.
+repository:
+  name: datenwissenschaften/retro-speedlab-suite
+  owner: datenwissenschaften
+  issue_label: maintainer
+  branch_prefix: maintainer/
+  # a pull request that touches one of these waits for the owner's merge
+  owner_paths:
+    - .github/
+    - deploy/
+    - src/retrospeedlab/backend/maintainer/
+    - .agents/
+    - .claude/
+    - AGENTS.md
+    - CLAUDE.md
+  rules: AGENTS.md
+  brief: deploy/maintainer/brief.md
+  skills: deploy/maintainer/skills
+git:
+  name: Speedlab maintainer
+  email: maintainer@retrospeedlab.com
+sessions:
+  model: opus
+  summary_model: haiku
+  minutes: 90
+  poll_seconds: 30
+  # the runner's search folders, mounted read-only into the container
+  readable:
+    - /signals/working
+# no merge and no plan session starts while the nightly lab job runs
+quiet:
+  starts: ["01:35"]
+  minutes: 45
+backend:
+  url: https://api.retrospeedlab.com
+  record_runs: true
+plans:
+  hold_url: https://api.retrospeedlab.com/autonomy/switch
+discord:
+  channel: ${DISCORD_MAINTAINER_CHANNEL}
+  owner: ${DISCORD_OWNER_ID}
+bugsink:
+  url: ${BUGSINK_API_BASE}
+  team: ${BUGSINK_TEAM_ID}
+  server_projects:
+    - RETRO-SPEEDLAB-OPS-
+    - DATENWISSENSCHAFTEN-INFRASTRUCTURE-
+ops:
+  table: deploy/ops/verbs.toml

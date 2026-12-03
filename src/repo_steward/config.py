@@ -1,0 +1,126 @@
+import os
+import re
+from datetime import datetime, time, timedelta
+from pathlib import Path
+from typing import Any
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+REFERENCE = re.compile(r"\$\{(\w+)\}")
+REPOSITORY = r"^[\w.-]+/[\w.-]+$"
+
+
+class Section(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Repository(Section):
+    name: str = Field(pattern=REPOSITORY)
+    owner: str
+    issue_label: str
+    branch_prefix: str = Field(pattern=r"^[\w.-]+/$")
+    owner_paths: tuple[str, ...] = Field(min_length=1)
+    rules: str
+    brief: str
+    skills: str | None
+
+    @property
+    def short_name(self) -> str:
+        return self.name.split("/")[-1]
+
+
+class GitIdentity(Section):
+    name: str
+    email: str
+
+    def environment(self) -> dict[str, str]:
+        return {
+            "GIT_AUTHOR_NAME": self.name,
+            "GIT_AUTHOR_EMAIL": self.email,
+            "GIT_COMMITTER_NAME": self.name,
+            "GIT_COMMITTER_EMAIL": self.email,
+        }
+
+
+class Sessions(Section):
+    model: str
+    summary_model: str
+    minutes: int = Field(gt=0)
+    poll_seconds: int = Field(gt=0)
+    readable: tuple[Path, ...]
+
+
+class QuietWindows(Section):
+    starts: tuple[time, ...]
+    minutes: int = Field(ge=0)
+
+    # YAML 1.1 reads an unquoted 1:35 as the number 95
+    @field_validator("starts", mode="before")
+    @classmethod
+    def quoted(cls, starts: list[Any]) -> list[Any]:
+        if not all(isinstance(start, str) for start in starts):
+            raise ValueError("write each start as a quoted time such as '01:35'")
+        return starts
+
+    def blocks(self, now: datetime) -> bool:
+        length = timedelta(minutes=self.minutes)
+        return any(since_last(start, now) < length for start in self.starts)
+
+
+class Backend(Section):
+    url: str
+    record_runs: bool
+
+
+class Plans(Section):
+    hold_url: str | None
+
+
+class Discord(Section):
+    channel: str = Field(pattern=r"^\d+$")
+    owner: str = Field(pattern=r"^\d+$")
+
+
+class Bugsink(Section):
+    url: str
+    team: str
+    server_projects: tuple[str, ...]
+
+
+class Ops(Section):
+    table: str
+
+
+class Config(Section):
+    repository: Repository
+    git: GitIdentity
+    sessions: Sessions
+    quiet: QuietWindows
+    backend: Backend
+    plans: Plans
+    discord: Discord
+    bugsink: Bugsink | None
+    ops: Ops | None
+
+
+def since_last(start: time, now: datetime) -> timedelta:
+    return (now - now.replace(hour=start.hour, minute=start.minute, second=0, microsecond=0)) % timedelta(days=1)
+
+
+def expanded(value: Any, environment: dict[str, str]) -> Any:
+    if isinstance(value, dict):
+        return {key: expanded(kept, environment) for key, kept in value.items()}
+    if isinstance(value, list):
+        return [expanded(kept, environment) for kept in value]
+    if not isinstance(value, str):
+        return value
+    missing = [name for name in REFERENCE.findall(value) if name not in environment]
+    if missing:
+        raise ValueError(f"the configuration names {', '.join(missing)}, which the environment does not set")
+    return REFERENCE.sub(lambda found: environment[found[1]], value)
+
+
+def load_config(path: Path) -> Config:
+    document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return Config.model_validate(expanded(document, dict(os.environ)))

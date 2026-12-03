@@ -1,0 +1,43 @@
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from repo_steward.interface.workbench import load_cards
+from repo_steward.issues import load_board, load_relayed
+from repo_steward.state import load_state, saved
+
+TRUNCATED = '{"after": "1", "pending": [{"source": "own'
+
+
+@pytest.mark.parametrize("load", [load_state, load_board, load_relayed, load_cards])
+def test_a_truncated_state_file_raises_and_stays(tmp_path: Path, load: Callable[[Path], Any]) -> None:
+    path = tmp_path / "state.json"
+    path.write_text(TRUNCATED, encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        load(path)
+    assert path.read_text(encoding="utf-8") == TRUNCATED
+
+
+def test_a_state_file_is_replaced_whole_or_not_at_all(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    path = tmp_path / "state.json"
+    saved(path, '{"kept": 1}')
+
+    def interrupted(source: object, target: object) -> None:
+        raise OSError("the disk is full")
+
+    monkeypatch.setattr("repo_steward.state.os.replace", interrupted)
+    with pytest.raises(OSError):
+        saved(path, '{"kept": 2}')
+
+    assert path.read_text(encoding="utf-8") == '{"kept": 1}'
+    assert [found.name for found in tmp_path.iterdir()] == ["state.json"]
+
+
+def test_a_readable_state_file_stays(tmp_path: Path) -> None:
+    path = tmp_path / "relayed.json"
+    path.write_text('{"a1b2": 3}', encoding="utf-8")
+    assert load_relayed(path) == {"a1b2": 3}
+    assert path.exists()
