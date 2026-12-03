@@ -64,6 +64,7 @@ console:
   url: https://steward.retrospeedlab.com
   owner: "${DISCORD_OWNER_ID}"
   theme: null
+  shortcuts: []
 bugsink: null
 ops: null
 ```

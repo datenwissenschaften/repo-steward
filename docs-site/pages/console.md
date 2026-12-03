@@ -8,11 +8,12 @@ Every screen is described as [A2UI](https://a2ui.org) messages, protocol v1.0 wi
 
 | Screen | What it holds |
 | --- | --- |
-| **New request** | A text field and *Send*: a request opens a new thread, a command such as `pause plans` answers at once |
+| **New request** | A text field and *Send*: a request opens a new thread, a command such as `pause plans` answers at once. Below it, a button per [shortcut](#shortcuts) |
 | **Plans** | The plan and step in progress, plans stopped after two failures, a usage-limit pause, the latest notices, and *Pause plans* / *Resume plans* |
 | **A card per thread** | Its title, its status line, a short summary, the latest three notes, its pull requests with their CI state, any approvals, and the buttons |
 | **The thread view** | Every note of the thread, oldest first, and a reply field |
 | **Cards of other services** | Whatever another service put in through the [producer API](producer-api.md) |
+| **Report cards** | The numbers a report shortcut fetched, with *Refresh* and *Close* |
 
 ## The buttons
 
@@ -25,6 +26,54 @@ Every screen is described as [A2UI](https://a2ui.org) messages, protocol v1.0 wi
 | A reply in the thread | Continues the thread's work with your message and the thread so far |
 
 A button that no longer fits the thread's state, for example *Work on it* while a session already works on it, answers with what is happening instead.
+
+## Shortcuts
+
+`console.shortcuts` puts a row of buttons under the New request box, so a frequent question is one tap, like a conversation with buttons to click. Each is one of two kinds.
+
+**A form** opens inline in the New request card with its fields: a short text, a long text or a choice. *Send* fills the form's `request` template with the answers, `{name}` for each field, and opens a normal thread with it, exactly like a request you typed. A field left empty sends nothing and asks you to fill in every field.
+
+**A report** fetches its `url` with `Authorization: Bearer <key>`, the key read from the environment variable `key_env`, and shows the JSON as a card on the board. A failure, such as a timeout after 15 seconds, an error status or JSON in another shape, shows on the card with its reason. *Refresh* fetches again; *Close* removes the card.
+
+A report answers with the day its numbers are for, or `null`, and its groups. A group is either numbers or a table:
+
+```json
+{
+  "day": "2026-12-03",
+  "groups": [
+    {
+      "name": "Audience",
+      "items": [
+        {
+          "label": "Twitch average viewers",
+          "yesterday": 12,
+          "rolling_7d": 10.5,
+          "change_percent": 20.0,
+          "direction": "up",
+          "good_when": "up",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "name": "cta_copy · visit · running",
+      "columns": ["Variant", "Visitors", "Goal rate", "Lift"],
+      "rows": [["watch_live", 1204, "3.1%", null], ["beat_the_ai", 1190, "3.6%", "+16%"]]
+    }
+  ]
+}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `day` | `YYYY-MM-DD` or `null`: joins the card's title, as in *Yesterday's numbers · 2026-12-03* |
+| `label`, `unit` | The number's name and unit; `%` follows the number, any other unit follows it after a space, `""` is none |
+| `yesterday`, `rolling_7d` | The latest value and its 7-day average, or `null` when unknown |
+| `change_percent`, `direction` | The change in percent and `up`, `down` or `flat`, each or both `null`; a direction without a percentage, such as a rise from a week of zeros, shows its arrow alone |
+| `good_when` | `up` or `down`: which way is good |
+| `columns`, `rows` | A table: the column names and one list of cells per row, a string, a number or `null` |
+
+A number shows as `Twitch average viewers: **12** · 7-day 10.5 · 🟢 ▲ +20%`: the dot is green when the move goes the good way, red when it goes the bad way and grey when it is flat. A table row shows as `**beat_the_ai** · Visitors 1,190 · Goal rate 3.6% · Lift +16%`, and any `null` value as –. An unknown key is refused, and the card says so.
 
 ## Status lines
 

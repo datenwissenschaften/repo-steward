@@ -30,3 +30,9 @@ Feature: One validated configuration
     Then 14:19 is quiet
     And 14:20 is not quiet
     And 01:40 is not quiet
+
+  Scenario: A form whose request names a field it lacks stops the steward
+    Given the vault has set the private values
+    And a form shortcut's request names the field budget that the form lacks
+    When the steward loads the config
+    Then it refuses to start, naming budget

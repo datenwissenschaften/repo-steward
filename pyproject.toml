@@ -1,6 +1,6 @@
 [project]
 name = "repo-steward"
-version = "0.2.1"
+version = "0.3.0"
 description = "An AI maintainer that runs your repository: you talk to it in your own console on your phone, it works your plans one pull request at a time, Claude builds, Codex reviews, CI decides"
 readme = "README.md"
 license = "MIT"

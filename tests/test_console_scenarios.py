@@ -17,7 +17,7 @@ from starlette.testclient import TestClient
 
 from repo_steward import approvals
 from repo_steward.backend import Backend, decision_url
-from repo_steward.config import Console
+from repo_steward.config import Console, FormShortcut, ReportShortcut
 from repo_steward.console import push
 from repo_steward.console.actions import Actions
 from repo_steward.console.api import producer_routes
@@ -26,6 +26,7 @@ from repo_steward.console.display import Display
 from repo_steward.console.lifecycle import WORKING_NOTE
 from repo_steward.console.producers import Producers
 from repo_steward.console.push import Pusher, public_key
+from repo_steward.console.shortcuts import FILL_IN, Shortcuts
 from repo_steward.console.stream import view
 from repo_steward.console.web import CSRF_HEADER, Parts, console_app
 from repo_steward.console.workbench import Workbench
@@ -71,6 +72,77 @@ ARTICLE = {
     ],
     "data": {},
 }
+NEW_TEST = FormShortcut.model_validate(
+    {
+        "kind": "form",
+        "label": "New A/B test",
+        "fields": [
+            {"kind": "long_text", "name": "what", "label": "What to test"},
+            {"kind": "text", "name": "a", "label": "Variant A"},
+            {"kind": "text", "name": "b", "label": "Variant B"},
+            {"kind": "choice", "name": "goal", "label": "The goal", "options": ["click", "play"]},
+        ],
+        "request": "Add the A/B test {what}: {a} against {b}, judged by {goal}.",
+    }
+)
+NUMBERS_URL = "https://api.example.com/lakehouse/daily-numbers"
+NUMBERS = ReportShortcut(kind="report", label="Yesterday's numbers", url=NUMBERS_URL, key_env="NUMBERS_KEY")
+SHORTCUTS = (NEW_TEST, NUMBERS)
+
+
+def metric(
+    label: str, values: tuple[float | None, float | None, float | None], direction: str, good_when: str, unit: str
+) -> dict[str, Any]:
+    yesterday, rolling, change = values
+    return {
+        "label": label,
+        "yesterday": yesterday,
+        "rolling_7d": rolling,
+        "change_percent": change,
+        "direction": direction,
+        "good_when": good_when,
+        "unit": unit,
+    }
+
+
+DAILY = {
+    "day": "2026-12-03",
+    "groups": [
+        {
+            "name": "Audience",
+            "items": [metric("Twitch average viewers", (12.0, 10.5, 20.0), "up", "up", "")],
+        },
+        {
+            "name": "The AI",
+            "items": [
+                metric("Lab spend", (6.5, 5.0, 30.0), "up", "down", "USD"),
+                metric("Call-to-action click rate", (3.1, 3.05, 2.0), "flat", "up", "%"),
+                metric("Records broken", (2.0, 0.29, None), "up", "up", ""),
+                metric("Downtime of the worst monitor", (None, 4.0, None), "flat", "down", "min"),
+            ],
+        },
+    ],
+}
+AB_TESTS = {
+    "day": None,
+    "groups": [
+        {
+            "name": "cta_copy · visit · running",
+            "columns": ["Variant", "Visitors", "Goal rate", "Lift"],
+            "rows": [["watch_live", 1204, "3.1%", None], ["beat_the_ai", 1190, "3.6%", "+16%"]],
+        }
+    ],
+}
+
+
+def numbers_service(world: dict[str, Any]) -> httpx.MockTransport:
+    def answer(request: httpx.Request) -> httpx.Response:
+        world["fetched"].append((str(request.url), request.headers["authorization"]))
+        if world["report"] is None:
+            raise httpx.ConnectError("the backend restarts")
+        return httpx.Response(200, json=world["report"])
+
+    return httpx.MockTransport(answer)
 
 
 def discord(user: str) -> httpx2.MockTransport:
@@ -101,7 +173,7 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
 
     monkeypatch.setattr(push, "webpush", webpush)
     vapid = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("=")
-    console = Console(url=URL, owner=OWNER, theme=None)
+    console = Console(url=URL, owner=OWNER, theme=None, shortcuts=SHORTCUTS)
     loop, display, pusher = Loop(), Display(), Pusher(tmp_path, vapid, URL)
     inbox = Inbox(tmp_path, lambda text: None, pusher)
     sessions = Sessions(inbox, lambda request: Outcome((), (), "done"), lambda: False, lambda thread: None)
@@ -116,27 +188,33 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
         backend,
         lambda thread: Ops(load_table(TABLE), ssh, partial(inbox.threads.note, thread)),
     )
-    workbench = Workbench(inbox, sessions, None, proposals, display, ("token", BACKEND))
+    monkeypatch.setenv("NUMBERS_KEY", "numbers-key")
+    found: dict[str, Any] = {"fetched": [], "report": None}
+    shortcuts = Shortcuts(SHORTCUTS, numbers_service(found))
+    workbench = Workbench(inbox, sessions, None, proposals, display, ("token", BACKEND), shortcuts)
     actions = Actions(workbench, proposals, (approve, partial(approvals.deny, proposals, inbox.threads)))
     workbench.poll()
-    return {
-        "tmp_path": tmp_path,
-        "console": console,
-        "loop": loop,
-        "display": display,
-        "inbox": inbox,
-        "sessions": sessions,
-        "proposals": proposals,
-        "workbench": workbench,
-        "actions": actions,
-        "pusher": pusher,
-        "pushes": pushes,
-        "ssh": ssh,
-        "asked": asked,
-        "vapid": vapid,
-        "producers": Producers(tmp_path),
-        "user": OWNER,
-    }
+    found.update(
+        {
+            "tmp_path": tmp_path,
+            "console": console,
+            "loop": loop,
+            "display": display,
+            "inbox": inbox,
+            "sessions": sessions,
+            "proposals": proposals,
+            "workbench": workbench,
+            "actions": actions,
+            "pusher": pusher,
+            "pushes": pushes,
+            "ssh": ssh,
+            "asked": asked,
+            "vapid": vapid,
+            "producers": Producers(tmp_path),
+            "user": OWNER,
+        }
+    )
+    return found
 
 
 def client(world: dict[str, Any]) -> TestClient:
@@ -357,3 +435,109 @@ def taken(world: dict[str, Any]) -> None:
 def refused_key(world: dict[str, Any]) -> None:
     assert world["response"].status_code == 401
     assert world["producers"].cards == {}
+
+
+def board_surface(world: dict[str, Any], surface: str) -> list[dict[str, Any]]:
+    [found] = [shown for shown in world["display"].screen.board if shown.id == surface]
+    return list(found.components)
+
+
+def shown_text(world: dict[str, Any], surface: str) -> str:
+    return "\n".join(part["text"] for part in board_surface(world, surface) if part["component"] == "Text")
+
+
+def shortcut_of(label: str) -> int:
+    return [shortcut.label for shortcut in SHORTCUTS].index(label)
+
+
+@given("the numbers service answers with its report")
+def daily_report(world: dict[str, Any]) -> None:
+    world["report"] = DAILY
+
+
+@given("the numbers service answers with a table of running tests")
+def table_report(world: dict[str, Any]) -> None:
+    world["report"] = AB_TESTS
+
+
+@given("the numbers service is down")
+def service_down(world: dict[str, Any]) -> None:
+    world["report"] = None
+
+
+@when(parsers.parse('the owner presses the shortcut "{label}"'))
+def press_shortcut(world: dict[str, Any], label: str) -> None:
+    sent = action("shortcut", "compose", {"shortcut": shortcut_of(label)})
+    assert owner_post(world, "/actions", sent).status_code == 202
+
+
+@when(
+    parsers.re(r'the owner sends the form with "(?P<what>[^"]*)", "(?P<a>[^"]*)", "(?P<b>[^"]*)" and "(?P<goal>[^"]*)"')
+)
+def send_form(world: dict[str, Any], what: str, a: str, b: str, goal: str) -> None:
+    filled = {"shortcut": shortcut_of(NEW_TEST.label), "what": what, "a": a, "b": b, "goal": [goal]}
+    assert owner_post(world, "/actions", action("shortcut_send", "compose", filled)).status_code == 202
+
+
+@then("the New request card shows the form's fields")
+def form_shown(world: dict[str, Any]) -> None:
+    kinds = {part["id"]: part["component"] for part in board_surface(world, "compose")}
+    assert [kinds[f"form_{name}"] for name in ("what", "a", "b", "goal")] == ["TextField"] * 3 + ["ChoicePicker"]
+
+
+@then("a session works on the filled-in request in a new thread")
+def filled_request(world: dict[str, Any]) -> None:
+    [thread] = world["inbox"].threads.known
+    asked = world["inbox"].threads.known[thread].text
+    assert asked == "Add the A/B test Hero headline: Watch live against Beat the AI, judged by click."
+    assert world["sessions"].working_on(thread)
+
+
+@then("the form closes")
+def form_closed(world: dict[str, Any]) -> None:
+    assert not any(part["id"].startswith("form_") for part in board_surface(world, "compose"))
+
+
+@then("the console asks for every field and nothing is queued")
+def not_sent(world: dict[str, Any]) -> None:
+    assert world["display"].screen.notice[1] == FILL_IN
+    assert world["inbox"].state.pending == [] and world["inbox"].threads.known == {}
+
+
+@then("a card shows each number with its 7-day average and its change")
+def numbers_card(world: dict[str, Any]) -> None:
+    shown = shown_text(world, "report-1")
+    assert "**Yesterday's numbers · 2026-12-03**" in shown and "**Audience**" in shown
+    assert "Twitch average viewers: **12** · 7-day 10.5 · 🟢 ▲ +20%" in shown
+
+
+@then("a good move is green, a bad move is red and a flat one is grey")
+def coloured(world: dict[str, Any]) -> None:
+    shown = shown_text(world, "report-1")
+    assert "Lab spend: **6.5 USD** · 7-day 5 USD · 🔴 ▲ +30%" in shown
+    assert "Call-to-action click rate: **3.1%** · 7-day 3.05% · ⚪ ▬ +2%" in shown
+
+
+@then("a missing value shows as a dash and a rise from zero shows its arrow without a percentage")
+def dashes(world: dict[str, Any]) -> None:
+    shown = [line.rstrip() for line in shown_text(world, "report-1").splitlines()]
+    assert "Records broken: **2** · 7-day 0.29 · 🟢 ▲" in shown
+    assert "Downtime of the worst monitor: **\u2013** · 7-day 4 min · ⚪ ▬" in shown
+
+
+@then("the numbers service was asked with its bearer key")
+def asked_with_key(world: dict[str, Any]) -> None:
+    assert world["fetched"] == [(NUMBERS_URL, "Bearer numbers-key")]
+
+
+@then("the card shows each row with its column names")
+def table_card(world: dict[str, Any]) -> None:
+    shown = shown_text(world, "report-1")
+    assert "**cta_copy · visit · running**" in shown
+    assert "**watch_live** · Visitors 1,204 · Goal rate 3.1% · Lift \u2013" in shown
+    assert "**beat_the_ai** · Visitors 1,190 · Goal rate 3.6% · Lift +16%" in shown
+
+
+@then("its card says the report could not be loaded and why")
+def failed_card(world: dict[str, Any]) -> None:
+    assert "⚠️ Yesterday's numbers could not be loaded: the backend restarts" in shown_text(world, "report-1")

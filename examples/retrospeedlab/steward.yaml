@@ -49,6 +49,37 @@ console:
     background: "#120f12"
     surface: "#1d171c"
     text: "#fff8e8"
+  # buttons beside New request: a report fetches the backend's numbers into a card, a form opens a request
+  shortcuts:
+    - kind: report
+      label: Yesterday's numbers
+      url: https://api.retrospeedlab.com/lakehouse/daily-numbers
+      key_env: CONSOLE_API_KEY
+    - kind: report
+      label: Running A/B tests
+      url: https://api.retrospeedlab.com/lakehouse/ab-tests
+      key_env: CONSOLE_API_KEY
+    - kind: form
+      label: New A/B test
+      fields:
+        - kind: long_text
+          name: what
+          label: What to test
+        - kind: text
+          name: a
+          label: Variant A, the control
+        - kind: text
+          name: b
+          label: Variant B
+        - kind: choice
+          name: goal
+          label: The goal
+          options: [click, play, signin, saved, chat_messages_per_block, new_followers_per_block, average_viewers]
+      request: >-
+        Add a new A/B test the suite's way, as a pull request. What to test: {what}. Variant A, the control: {a}.
+        Variant B: {b}. The goal: {goal}. Add the experiment to EXPERIMENTS in src/retrospeedlab/experiments.py
+        with its scope, the two variants (control first) and the goal, build variant B where it shows (the web
+        variant for a visit test), and test both variants.
 bugsink:
   url: ${BUGSINK_API_BASE}
   team: ${BUGSINK_TEAM_ID}

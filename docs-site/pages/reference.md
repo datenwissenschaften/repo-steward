@@ -71,6 +71,7 @@ One YAML file, validated once at start. Every key below is required: there are n
 | `url` | `https://host[:port]` | The console's public URL, without a path or a trailing slash. It is the OAuth redirect's origin, the only `Origin` actions are accepted from, and the Web Push contact |
 | `owner` | digits | The Discord user id of the only person who may sign in, usually `"${DISCORD_OWNER_ID}"` |
 | `theme` | object or `null` | The console's colours; `null` keeps the neutral look |
+| `shortcuts` | list | The buttons under the New request box, forms and reports (see [Shortcuts](console.md#shortcuts)); `[]` for none |
 
 `console.theme`, when set:
 
@@ -79,6 +80,34 @@ One YAML file, validated once at start. Every key below is required: there are n
 | `scheme` | `light` or `dark` | The colour scheme |
 | `accent`, `on_accent` | `#rrggbb` | Buttons and links, and the text on them |
 | `background`, `surface`, `text` | `#rrggbb` | The page, the cards and the text |
+
+Each entry of `console.shortcuts` is a form or a report:
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `kind` | `form` or `report` | What the button does |
+| `label` | string | The button's text and the title of its form or card |
+| `fields` | list, a form's | The form's fields, at least one, each with `kind` (`text`, `long_text` or `choice`), `name` (lowercase letters, digits and `_`, not `shortcut`, unique in the form) and `label`; a `choice` also lists its `options` |
+| `request` | string, a form's | The request a sent form opens a thread with; `{name}` stands for a field's answer, and a name the form lacks stops the steward |
+| `url` | `https://…`, a report's | Where the report's JSON comes from |
+| `key_env` | variable name, a report's | The environment variable whose value is sent as the bearer key; a variable that is not set stops the steward |
+
+```yaml
+console:
+  shortcuts:
+    - kind: report
+      label: Yesterday's numbers
+      url: https://api.example.com/numbers/yesterday
+      key_env: NUMBERS_API_KEY
+    - kind: form
+      label: New A/B test
+      fields:
+        - {kind: long_text, name: what, label: What to test}
+        - {kind: text, name: a, label: Variant A}
+        - {kind: text, name: b, label: Variant B}
+        - {kind: choice, name: goal, label: The goal, options: [click, play]}
+      request: "Add the A/B test {what}: {a} against {b}, judged by {goal}, as a pull request."
+```
 
 ### `bugsink` (or `null`)
 

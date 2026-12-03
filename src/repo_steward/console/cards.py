@@ -104,7 +104,7 @@ def item_card(item: Item, backend: str) -> Surface:
 
 
 def thread_view(item: Item, backend: str) -> Surface:
-    reply = [field("reply", "Reply in this thread", REPLY)]
+    reply = [field("reply", "Reply in this thread", REPLY, "longText")]
     send = event_button("send", "Send reply", "primary", "reply", {"thread": item.thread, "text": bound(REPLY)})
     parts = [*header(item), *notes(told(item)), *pulls(item), *decisions(item, backend), *controls(item, True)]
     return Surface(THREAD.format(thread=item.thread), tuple(body([*parts, *reply, *send])), {"reply": ""})

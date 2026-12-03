@@ -6,7 +6,7 @@ Security fixes go into the latest minor release.
 
 | Version | Supported |
 | ------- | --------- |
-| 0.2.x   | Yes       |
+| 0.3.x   | Yes       |
 
 Older versions receive no fixes. Update to the latest release.
 

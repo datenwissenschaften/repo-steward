@@ -50,3 +50,38 @@ Feature: The owner talks to the steward in their own console
     Given the steward's console
     When a card is put without the API key
     Then the console refuses it with 401
+
+  Scenario: A form shortcut opens a thread with its filled-in request
+    Given the owner signed in to the console
+    When the owner presses the shortcut "New A/B test"
+    Then the New request card shows the form's fields
+    When the owner sends the form with "Hero headline", "Watch live", "Beat the AI" and "click"
+    Then a session works on the filled-in request in a new thread
+    And the form closes
+
+  Scenario: A form with an empty field is not sent
+    Given the owner signed in to the console
+    When the owner presses the shortcut "New A/B test"
+    And the owner sends the form with "Hero headline", "", "Beat the AI" and "click"
+    Then the console asks for every field and nothing is queued
+
+  Scenario: A report shortcut shows yesterday's numbers as a card
+    Given the owner signed in to the console
+    And the numbers service answers with its report
+    When the owner presses the shortcut "Yesterday's numbers"
+    Then a card shows each number with its 7-day average and its change
+    And a good move is green, a bad move is red and a flat one is grey
+    And a missing value shows as a dash and a rise from zero shows its arrow without a percentage
+    And the numbers service was asked with its bearer key
+
+  Scenario: A table report shows a line per row
+    Given the owner signed in to the console
+    And the numbers service answers with a table of running tests
+    When the owner presses the shortcut "Yesterday's numbers"
+    Then the card shows each row with its column names
+
+  Scenario: A report that cannot be fetched says so on its card
+    Given the owner signed in to the console
+    And the numbers service is down
+    When the owner presses the shortcut "Yesterday's numbers"
+    Then its card says the report could not be loaded and why

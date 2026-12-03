@@ -1,6 +1,8 @@
 from datetime import datetime
+from typing import Any
 
-from repo_steward.console.a2ui import Surface, bound, card, column, event_button, field, row, text
+from repo_steward.console.a2ui import Component, Surface, bound, card, column, event_button, field, row, text
+from repo_steward.console.cards import body
 from repo_steward.state import PlanWork
 
 COMPOSE = "compose"
@@ -17,17 +19,17 @@ WORKING = "📋 **{plan}**: {step}"
 STOPPED = "Stopped after two failures: {names}. Send `work on <name>` to retry one."
 
 
-def compose() -> Surface:
+# the shortcuts and an open form join the New request card, with the form's own data beside the draft
+def compose(shortcuts: list[Component], data: dict[str, Any]) -> Surface:
     send = event_button("send", "Send", "primary", "ask", {"text": bound(DRAFT)})
     parts = [
-        card("root", "body"),
-        column("body", ["heading", "draft", "actions"]),
         text("heading", "**New request**", "body"),
-        field("draft", "What should the steward do?", DRAFT),
+        field("draft", "What should the steward do?", DRAFT, "longText"),
         row("actions", ["send"]),
         *send,
+        *shortcuts,
     ]
-    return Surface(COMPOSE, tuple(parts), {"draft": ""})
+    return Surface(COMPOSE, tuple(body(parts)), {"draft": "", **data})
 
 
 def plan_lines(work: PlanWork, limited: datetime | None) -> list[str]:

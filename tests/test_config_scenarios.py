@@ -99,3 +99,10 @@ def is_not_quiet(quiet: QuietWindows, moment: str) -> None:
 def at(moment: str) -> datetime:
     hour, minute = moment.split(":")
     return datetime(2026, 11, 18, int(hour), int(minute), tzinfo=UTC)
+
+
+@given(parsers.parse("a form shortcut's request names the field {name} that the form lacks"))
+def unknown_field(loaded: Loaded, tmp_path: Path, name: str) -> None:
+    changed = tmp_path / "steward.yaml"
+    changed.write_text(EXAMPLE.read_text(encoding="utf-8").replace("{goal}", f"{{{name}}}"), encoding="utf-8")
+    loaded["path"] = changed

@@ -4,6 +4,7 @@ from repo_steward.console.cards import item_card, thread_view
 from repo_steward.console.display import Display
 from repo_steward.console.items import Item, PullRequest, Status
 from repo_steward.console.lifecycle import status
+from repo_steward.console.shortcuts import Shortcuts
 from repo_steward.github import PULL_URL, pull_state
 from repo_steward.inbox import Inbox
 from repo_steward.issues import IssueBoard
@@ -29,6 +30,7 @@ class Workbench:
         proposals: Proposals,
         display: Display,
         where: tuple[str, str],
+        shortcuts: Shortcuts,
     ) -> None:
         self.inbox = inbox
         self.sessions = sessions
@@ -36,6 +38,7 @@ class Workbench:
         self.proposals = proposals
         self.display = display
         self.token, self.backend = where
+        self.shortcuts = shortcuts
 
     def poll(self) -> None:
         threads = self.inbox.threads.known
@@ -45,10 +48,12 @@ class Workbench:
 
     def board(self, items: list[Item]) -> tuple[Surface, ...]:
         notices = [notice.text for notice in self.inbox.state.notices]
-        fixed = [screens.compose(), screens.plans(self.inbox.state.plans, self.sessions.paused(), notices)]
+        compose = screens.compose(*self.shortcuts.compose_parts())
+        fixed = [compose, screens.plans(self.inbox.state.plans, self.sessions.paused(), notices)]
         if self.issues is not None and self.issues.backlog is not None:
             fixed.append(screens.backlog(self.issues.backlog))
-        return (*fixed, *(item_card(item, self.backend) for item in items))
+        cards = (item_card(item, self.backend) for item in items)
+        return (*fixed, *cards, *self.shortcuts.reports.values())
 
     def item(self, thread: str) -> Item:
         kept = self.inbox.threads.known[thread]

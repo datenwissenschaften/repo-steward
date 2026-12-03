@@ -5,6 +5,7 @@ from typing import Any, Literal
 from a2ui.core.basic_catalog.v1_0 import (
     ButtonComponent,
     CardComponent,
+    ChoicePickerComponent,
     ColumnComponent,
     DividerComponent,
     RowComponent,
@@ -40,6 +41,7 @@ IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 Component = dict[str, Any]
 Message = dict[str, Any]
 Variant = Literal["default", "primary", "borderless"]
+FieldVariant = Literal["shortText", "longText"]
 
 
 @dataclass(slots=True, frozen=True)
@@ -84,8 +86,21 @@ def divider(id: str) -> Component:
     return dumped(DividerComponent(id=SingleReference(id)))
 
 
-def field(id: str, label: str, path: str) -> Component:
-    return dumped(TextFieldComponent(id=SingleReference(id), label=label, value=bound(path), variant="longText"))
+def field(id: str, label: str, path: str, variant: FieldVariant) -> Component:
+    return dumped(TextFieldComponent(id=SingleReference(id), label=label, value=bound(path), variant=variant))
+
+
+def choice(id: str, label: str, options: tuple[str, ...], path: str) -> Component:
+    picker = ChoicePickerComponent.model_validate(
+        {
+            "id": id,
+            "label": label,
+            "options": [{"label": option, "value": option} for option in options],
+            "value": bound(path),
+            "variant": "mutuallyExclusive",
+        }
+    )
+    return dumped(picker)
 
 
 def event_button(id: str, label: str, variant: Variant, name: str, context: dict[str, Any]) -> list[Component]:
