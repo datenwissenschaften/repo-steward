@@ -27,6 +27,11 @@ jobs:
             echo "::error::Tag ${GITHUB_REF_NAME} does not match pyproject.toml version ${version}"
             exit 1
           fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # the wheel carries the console's built page
+      - run: npm --prefix web ci && npm --prefix web run build
       - run: uv build
       - uses: actions/upload-artifact@v4
         with:
