@@ -4,6 +4,7 @@ from functools import partial
 from pathlib import Path
 from typing import Annotated
 
+import httpx
 import typer
 from kanso_runner.plans import read_plans
 from loguru import logger
@@ -16,6 +17,7 @@ from repo_steward.console.actions import Actions
 from repo_steward.console.display import Display
 from repo_steward.console.push import Pusher
 from repo_steward.console.serve import serve
+from repo_steward.console.shortcuts import Shortcuts
 from repo_steward.console.workbench import Workbench
 from repo_steward.drift import Drift
 from repo_steward.enablings import Enablings
@@ -147,7 +149,8 @@ def inbox(config: ConfigFile) -> None:
     start = partial(maintain, settings, where=NOWHERE, issue=None)
     read = partial(plan_texts, settings, token)
     plans = Plans(sessions, settings.repository, settings.quiet, token, read, start, held(settings))
-    workbench = Workbench(owner_inbox, sessions, issues, proposals, display, (token, settings.backend.url))
+    shortcuts = Shortcuts(settings.console.shortcuts, httpx.HTTPTransport())
+    workbench = Workbench(owner_inbox, sessions, issues, proposals, display, (token, settings.backend.url), shortcuts)
     approved, ops_steps = server_steps(settings, token, owner_inbox, proposals, loop)
     actions = Actions(workbench, proposals, (approved, partial(deny, proposals, owner_inbox.threads)))
     table = None if settings.ops is None else settings.ops.table

@@ -4,6 +4,17 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-04
+
+### Added
+
+- Shortcuts in the console: `console.shortcuts` puts buttons under the New request box. A form shortcut opens its fields inline (text, long text or a choice) and sends its filled-in `request` template as a new thread; a report shortcut fetches a URL with a bearer key from the environment variable `key_env` and shows the JSON as a card, its numbers with their 7-day average and a green, red or grey change, or its tables a line per row. A failed fetch shows its reason on the card.
+
+### Changed
+
+- `console.shortcuts` is required; write `shortcuts: []` for none.
+- The security policy supports the 0.3.x line.
+
 ## [0.2.1] - 2026-12-04
 
 ### Added
@@ -64,7 +75,8 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 - RetroSpeedLab's configuration and product brief as the worked example.
 - CI with ruff, mypy, pytest and gitleaks, and PyPI trusted publishing on GitHub releases.
 
-[Unreleased]: https://github.com/datenwissenschaften/repo-steward/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/datenwissenschaften/repo-steward/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/datenwissenschaften/repo-steward/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/datenwissenschaften/repo-steward/releases/tag/v0.1.0

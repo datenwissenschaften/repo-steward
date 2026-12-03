@@ -13,6 +13,7 @@
 - **CI decides.** It squash-merges only a green pull request whose head commit was approved. A red one is closed, and its failed steps' logs feed the retry. Pull requests that touch your owner paths, such as `.github/` or `deploy/`, wait for your merge.
 - **It respects your limits.** A Claude or Codex usage limit pauses the sessions until the reset. Quiet windows hold merges and plan sessions while other jobs run.
 - **Your other services use the same console.** A small API lets any service put a card in front of you and take your answer back, such as an article to publish or a video to post.
+- **One tap for what you ask often.** Shortcut buttons beside the New request box open a short form that becomes a request, or fetch a report from your backend, such as yesterday's numbers, as a card with green and red changes.
 - **Optional:** [Bugsink](https://www.bugsink.com) alerts become cards it fixes, and server repairs run through [`ops-gate`](https://pypi.org/project/ops-gate/): read verbs at once, destructive ones only after you approve them on your backend.
 
 The [documentation](https://docs.datenwissenschaften.com/repo-steward/) covers getting started, the maintainer loop, the console, the producer API and every configuration key.
@@ -88,6 +89,7 @@ console:
   url: https://steward.your-domain.example   # the console's public URL, also the OAuth redirect's origin
   owner: "${DISCORD_OWNER_ID}"               # the only Discord user who may sign in
   theme: null                                # or {scheme: dark, accent, on_accent, background, surface, text}
+  shortcuts: []                              # buttons beside New request: forms and reports
 bugsink: null                       # or {url, team, server_projects}
 ops: null                           # or {table: deploy/ops/verbs.toml}
 ```
@@ -125,6 +127,8 @@ RetroSpeedLab's backend implements it in its suite, in `src/retrospeedlab/backen
 | `DELETE /api/cards/{card}` | takes the card away |
 | `GET /api/actions?wait=20` | long-polls the owner's actions on your cards: `[{id, card, action}]` |
 | `DELETE /api/actions/{id}` | marks an action as handled |
+
+**Upgrading from 0.2.** Add `shortcuts: []` to `console:`, or your shortcuts.
 
 **Upgrading from 0.1.** The Discord inbox is gone: remove `discord:` and `DISCORD_BOT_TOKEN`, add `console:` and the secrets above. The steward starts with a fresh `inbox.json`; the old `sessions.json`, `cards.json` and `board.json` are no longer read.
 

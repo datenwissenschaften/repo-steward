@@ -2,14 +2,18 @@ import os
 import re
 from datetime import datetime, time, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from string import Formatter
+from typing import Annotated, Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 REFERENCE = re.compile(r"\$\{(\w+)\}")
 REPOSITORY = r"^[\w.-]+/[\w.-]+$"
 COLOR = r"^#[0-9a-fA-F]{6}$"
+FIELD_NAME = r"^[a-z][a-z0-9_]*$"
+# the action that sends a form carries its shortcut's index under this name, next to the fields
+SHORTCUT = "shortcut"
 
 
 class Section(BaseModel):
@@ -87,10 +91,51 @@ class Theme(Section):
     text: str = Field(pattern=COLOR)
 
 
+class TextInput(Section):
+    kind: Literal["text", "long_text"]
+    name: str = Field(pattern=FIELD_NAME)
+    label: str
+
+
+class ChoiceInput(Section):
+    kind: Literal["choice"]
+    name: str = Field(pattern=FIELD_NAME)
+    label: str
+    options: tuple[str, ...] = Field(min_length=1)
+
+
+class FormShortcut(Section):
+    kind: Literal["form"]
+    label: str
+    fields: tuple[Annotated[TextInput | ChoiceInput, Field(discriminator="kind")], ...] = Field(min_length=1)
+    request: str
+
+    @model_validator(mode="after")
+    def fillable(self) -> "FormShortcut":
+        names = [field.name for field in self.fields]
+        if SHORTCUT in names or len(set(names)) != len(names):
+            raise ValueError(f"the fields of {self.label} need unique names other than {SHORTCUT}")
+        named = {name for _, name, _, _ in Formatter().parse(self.request) if name is not None}
+        if lacking := sorted(named - set(names)):
+            raise ValueError(f"the request of {self.label} names {', '.join(lacking)}, which the form lacks")
+        return self
+
+
+class ReportShortcut(Section):
+    kind: Literal["report"]
+    label: str
+    url: str = Field(pattern=r"^https://")
+    key_env: str = Field(pattern=r"^[A-Z][A-Z0-9_]*$")
+
+
+Shortcut = Annotated[FormShortcut | ReportShortcut, Field(discriminator="kind")]
+
+
 class Console(Section):
     url: str = Field(pattern=r"^https://[\w.-]+(:\d+)?$")
     owner: str = Field(pattern=r"^\d+$")
     theme: Theme | None
+    shortcuts: tuple[Shortcut, ...]
 
 
 class Bugsink(Section):

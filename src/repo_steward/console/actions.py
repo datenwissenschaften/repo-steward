@@ -3,8 +3,10 @@ from typing import Any
 
 from loguru import logger
 
+from repo_steward.config import SHORTCUT
 from repo_steward.console.display import Display
 from repo_steward.console.items import OWNER, WORK_LABELS, WORKING, deny_button, proposal_button
+from repo_steward.console.shortcuts import FILL_IN
 from repo_steward.console.workbench import Workbench
 from repo_steward.proposals import Proposals
 from repo_steward.state import OWNER_REQUEST, VERIFY
@@ -20,6 +22,7 @@ UNKNOWN = "The console sent {name}, which the steward does not know."
 UNDECIDED = "No proposal waits for {component} any more."
 FAILED = "That did not work: {error!r}. It is logged and reported to Bugsink."
 THREADED = ("work", "check", "dismiss", "reply")
+SHORTCUTS = ("shortcut", "shortcut_send", "shortcut_close")
 
 
 class Actions:
@@ -50,6 +53,8 @@ class Actions:
             return self.ask(str(context["text"]).strip())
         if name == "decided":
             return self.decided(str(context["component"]))
+        if name in SHORTCUTS:
+            return self.shortcut(name, int(context[SHORTCUT]), context)
         if name not in THREADED:
             return UNKNOWN.format(name=name)
         thread = str(context["thread"])
@@ -65,6 +70,17 @@ class Actions:
         self.inbox.ask(text)
         self.sessions.step()
         return None
+
+    def shortcut(self, name: str, index: int, context: dict[str, Any]) -> str | None:
+        shortcuts = self.workbench.shortcuts
+        if name == "shortcut":
+            shortcuts.press(index)
+            return None
+        if name == "shortcut_close":
+            shortcuts.close(index)
+            return None
+        request = shortcuts.request(index, context)
+        return FILL_IN if request is None else self.ask(request)
 
     def reply(self, thread: str, text: str) -> str | None:
         if not text:

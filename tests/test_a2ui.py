@@ -4,6 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from a2ui.core.basic_catalog.v1_0 import BasicCatalog
 from a2ui.core.processing.message_processor import MessageProcessor
@@ -12,21 +13,29 @@ from requests import Response
 
 from repo_steward.config import Theme
 from repo_steward.console import push, stream
-from repo_steward.console.a2ui import IDENTIFIER, Message, Surface, created, text
+from repo_steward.console.a2ui import IDENTIFIER, Component, Message, Surface, created, text
 from repo_steward.console.cards import item_card, thread_view
 from repo_steward.console.display import Display
 from repo_steward.console.producers import Producers, Upload, card_of
 from repo_steward.console.push import Pusher, Subscription
+from repo_steward.console.report import Report, group_text
 from repo_steward.console.screens import backlog, compose, notice, plans
+from repo_steward.console.shortcuts import Shortcuts, report_card
 from repo_steward.console.stream import changes, events
 from repo_steward.console.web import theme_css
 from repo_steward.proposals import Proposal
 from repo_steward.state import PlanWork
-from tests.test_console_scenarios import ARTICLE, SUBSCRIPTION
+from tests.test_console_scenarios import ARTICLE, DAILY, NEW_TEST, SUBSCRIPTION
 from tests.test_lifecycle import OPEN, URL, item, maintainer
 from tests.test_workbench import BACKEND
 
 ENABLE = Proposal("e1f2a3b4", "a1b2", "main, home-lab", ("enable", "0123456789abcdef", "d" * 64), "uptime-steps")
+
+
+def opened_form() -> tuple[list[Component], dict[str, Any]]:
+    shortcuts = Shortcuts((NEW_TEST,), httpx.HTTPTransport())
+    shortcuts.press(0)
+    return shortcuts.compose_parts()
 
 
 def surfaces() -> list[Surface]:
@@ -34,7 +43,9 @@ def surfaces() -> list[Surface]:
     asking = replace(shown, proposals=(ENABLE,))
     work = PlanWork(False, None, "suite", "2. Media pipeline", None, None, 0, [])
     return [
-        compose(),
+        compose([], {}),
+        compose(*opened_form()),
+        report_card(1, "Yesterday's numbers", [group_text(group) for group in Report.model_validate(DAILY).groups]),
         plans(work, None, ["✅ The music-ab plan is finished."]),
         backlog("Older open issues:\n- RETRO-SPEEDLAB-OPS-4: Relay down"),
         notice("Queued next."),
@@ -100,7 +111,7 @@ def streamed(display: Display, thread: str | None) -> list[Message]:
 def test_a_stream_sends_the_board_and_a_new_notice_once(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(stream, "STREAM_SECONDS", 0.0)
     display = Display()
-    display.show((compose(),), {"a1b2": Surface("thread-a1b2", (text("root", "hi", "body"),), {})})
+    display.show((compose([], {}),), {"a1b2": Surface("thread-a1b2", (text("root", "hi", "body"),), {})})
     before = streamed(display, None)
     display.tell("Queued next.")
 

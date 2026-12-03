@@ -5,6 +5,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 from loguru import logger
 
@@ -16,6 +17,7 @@ from repo_steward.console.actions import FAILED, GONE, NEXT, PAUSED, RUNNING, ST
 from repo_steward.console.cards import CHECK_LABEL
 from repo_steward.console.display import Display
 from repo_steward.console.lifecycle import CHECKING_NOTE, DENIED_NOTE, OPENED_NOTE, QUEUED_LINE, WORKING_NOTE
+from repo_steward.console.shortcuts import Shortcuts
 from repo_steward.console.workbench import Workbench
 from repo_steward.followups import Outcome
 from repo_steward.proposals import Proposal, Proposals
@@ -92,7 +94,8 @@ def bench(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, needs_owner: bool) ->
         approved.append(proposal)
 
     display = Told()
-    workbench = Workbench(owner_inbox, sessions, issues, proposals, display, ("token", BACKEND))
+    shortcuts = Shortcuts((), httpx.HTTPTransport())
+    workbench = Workbench(owner_inbox, sessions, issues, proposals, display, ("token", BACKEND), shortcuts)
     workbench.poll()
     actions = Actions(workbench, proposals, (approve, partial(deny, proposals, owner_inbox.threads)))
     return Bench(workbench, actions, display, issues.shown["a1b2"].thread, approved)
