@@ -5,7 +5,7 @@ description = "An AI maintainer that runs your repository: you talk to it in you
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "src/repo_steward/skills/LICENSE-*"]
-authors = [{ name = "datenwissenschaften" }]
+authors = [{ name = "Dr. Franke Datenwissenschaften OÜ" }]
 requires-python = ">=3.12,<4.0"
 dependencies = [
     "a2ui-core==0.8.0",

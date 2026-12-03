@@ -2,7 +2,7 @@
   "name": "repo-steward",
   "description": "A marketplace for the repo-steward maintainer skills.",
   "owner": {
-    "name": "datenwissenschaften"
+    "name": "Dr. Franke Datenwissenschaften OÜ"
   },
   "plugins": [
     {
