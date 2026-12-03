@@ -1,0 +1,63 @@
+site_name: repo-steward
+site_url: https://docs.datenwissenschaften.com/repo-steward/
+site_description: "An AI maintainer that runs your repository: you talk to it in your own console on your phone, it works your plans one pull request at a time, two models review each other, CI decides."
+repo_url: https://github.com/datenwissenschaften/repo-steward
+repo_name: datenwissenschaften/repo-steward
+copyright: Released under the MIT licence. © 2026 Dr. Franke Datenwissenschaften OÜ
+docs_dir: pages
+site_dir: site
+strict: true
+
+theme:
+  name: material
+  language: en
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: lucide/moon
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: lucide/sun
+        name: Light mode
+  features:
+    - navigation.footer
+    - content.code.copy
+    - search.highlight
+
+extra:
+  social:
+    - icon: fontawesome/solid/globe
+      link: https://www.datenwissenschaften.com
+      name: Dr. Franke Datenwissenschaften OÜ
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - The maintainer loop: maintainer-loop.md
+  - The console: console.md
+  - Producer API: producer-api.md
+  - Configuration reference: reference.md
+  - In production at RetroSpeedLab: retrospeedlab.md
+  - Changelog: https://github.com/datenwissenschaften/repo-steward/blob/main/CHANGELOG.md
+  - Security: https://github.com/datenwissenschaften/repo-steward/blob/main/SECURITY.md
+  - Contributing: https://github.com/datenwissenschaften/repo-steward/blob/main/CONTRIBUTING.md

@@ -2,7 +2,7 @@
 
 ![Two AI maintainers at a workbench: one tends the branches, the other reviews and gives a thumbs up, and the CI light is green](https://raw.githubusercontent.com/datenwissenschaften/repo-steward/main/assets/banner.webp)
 
-[![CI](https://github.com/datenwissenschaften/repo-steward/actions/workflows/ci.yml/badge.svg)](https://github.com/datenwissenschaften/repo-steward/actions/workflows/ci.yml) [![PyPI](https://img.shields.io/pypi/v/repo-steward.svg)](https://pypi.org/project/repo-steward/) ![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![CI](https://github.com/datenwissenschaften/repo-steward/actions/workflows/ci.yml/badge.svg)](https://github.com/datenwissenschaften/repo-steward/actions/workflows/ci.yml) [![Docs](https://github.com/datenwissenschaften/repo-steward/actions/workflows/docs.yml/badge.svg)](https://docs.datenwissenschaften.com/repo-steward/) [![PyPI](https://img.shields.io/pypi/v/repo-steward.svg)](https://pypi.org/project/repo-steward/) ![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 **An AI maintainer that runs your repository, and you talk to it in your own console, installed on your phone.** You ask, it opens a pull request; it works your plans one pull request at a time, two models review each other, and CI decides what merges.
 
@@ -14,6 +14,8 @@
 - **It respects your limits.** A Claude or Codex usage limit pauses the sessions until the reset. Quiet windows hold merges and plan sessions while other jobs run.
 - **Your other services use the same console.** A small API lets any service put a card in front of you and take your answer back, such as an article to publish or a video to post.
 - **Optional:** [Bugsink](https://www.bugsink.com) alerts become cards it fixes, and server repairs run through [`ops-gate`](https://pypi.org/project/ops-gate/): read verbs at once, destructive ones only after you approve them on your backend.
+
+The [documentation](https://docs.datenwissenschaften.com/repo-steward/) covers getting started, the maintainer loop, the console, the producer API and every configuration key.
 
 ## Used in production by RetroSpeedLab
 

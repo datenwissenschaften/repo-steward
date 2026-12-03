@@ -4,6 +4,10 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- A documentation site at [docs.datenwissenschaften.com/repo-steward](https://docs.datenwissenschaften.com/repo-steward/): getting started, the maintainer loop, the console, the producer API, every configuration key and the RetroSpeedLab case study.
+
 ## [0.2.0] - Unreleased
 
 ### Added
