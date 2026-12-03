@@ -161,17 +161,6 @@ def test_a_merge_that_changes_the_ops_table_asks_the_owner_to_enable_it(
     assert proposal.words == (ENABLE, MERGED_COMMIT[:16], hashlib.sha256(after.encode()).hexdigest())
 
 
-def test_a_green_pull_request_that_claude_approved_is_merged_like_one_codex_approved(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    github = FakeGithub(monkeypatch, [GREEN])
-    github.pull = {**PULL, "body": f"Fixed.\n\n{APPROVED.format(reviewer='Claude', commit='abc123')}: right."}
-    _, watch = watcher(tmp_path, held(datetime.now(UTC) - timedelta(hours=2)))
-    checked(watch)
-
-    assert github.merged == [7]
-
-
 def test_a_green_pull_request_without_the_codex_approval_of_its_head_is_not_merged(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

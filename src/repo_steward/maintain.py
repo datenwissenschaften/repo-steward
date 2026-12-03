@@ -3,7 +3,6 @@ import fcntl
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from functools import partial
 from pathlib import Path
 
 import httpx
@@ -11,7 +10,7 @@ from claude_agent_sdk import McpServerConfig
 from loguru import logger
 
 from repo_steward import codex
-from repo_steward.agent import PROJECT_SETTINGS, SKILLS, install_skills, options, work
+from repo_steward.agent import SKILLS, install_skills, options, work
 from repo_steward.backend import Backend
 from repo_steward.bugsink import ALLOWED_TOOLS, SERVER_NAME, Bugsink, bugsink_server
 from repo_steward.config import Config
@@ -47,7 +46,7 @@ from repo_steward.repos import (
     sync,
     title,
 )
-from repo_steward.reviews import APPROVED, Verdict, claude_review
+from repo_steward.reviews import APPROVED
 from repo_steward.runs import publish_run
 
 STAMP = "%Y-%m-%dT%H%M"
@@ -59,18 +58,14 @@ LOGS_DIR = "logs"
 LOCK_FILE = ".lock"
 PROPOSALS_DIR = "proposals"
 CLAUDE_FOOTER = "\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
-CODEX_FOOTER = "\n\n🤖 Generated with [Codex](https://developers.openai.com/codex)"
-CODEX_SESSION = """
+ISSUE_SESSION = """
 
 ## This session
 
-This session runs in Codex without the Bugsink and ops tools, so skip the steps that need them: the maintainer names
-the Bugsink issue in the pull request, and it resolves once that is merged. When the cause is on a server rather than
-in code, a full disk or a stopped service, change nothing and say so: the owner's reply in the thread hands it to a
-session with the ops tools. Claude, not Codex, reviews your commit. The skills in {skills} are the team's methods;
-read the one that fits, fix-a-bug for an error, before you start.
+This session fixes the Bugsink issue {issue}, the alert of this request; read the fix-a-bug skill before you start.
+The maintainer names the issue in the pull request, and it resolves once that is merged.
 
-The newest event of the issue:
+The stack trace of its newest event:
 
 {trace}"""
 NO_REPORT = "the session wrote no report"
@@ -97,12 +92,6 @@ class Where:
 
 
 NOWHERE = Where(None, logger.info)
-
-
-@dataclass(slots=True, frozen=True)
-class Author:
-    footer: str
-    review: Callable[[Repo, str, str], Verdict]
 
 
 def repo_of(config: Config, workspace: Path, checks: tuple[str, ...]) -> Repo:
@@ -136,21 +125,19 @@ def dropped(repo: Repo, reason: str) -> str:
     return f"No pull request for {repo.name}: {reason}, so its commit was dropped."
 
 
-def reviewed(repo: Repo, token: str, branch: str, body: str, author: Author) -> tuple[str | None, str]:
+def reviewed(repo: Repo, token: str, branch: str, body: str) -> tuple[str | None, str]:
     commit = agent_git(repo, "rev-parse", branch).strip()
-    verdict = author.review(repo, commit, body)
+    verdict = codex.review(repo, commit, body)
     if not verdict.approved:
         return None, dropped(repo, f"{verdict.reviewer} rejected `{commit[:7]}`: {verdict.reason}")
     approval = f"{APPROVED.format(reviewer=verdict.reviewer, commit=commit)}: {verdict.reason}"
-    url = proposed(repo, token, branch, commit, f"{body}\n\n{approval}{author.footer}")
+    url = proposed(repo, token, branch, commit, f"{body}\n\n{approval}{CLAUDE_FOOTER}")
     if url is None:
         return None, dropped(repo, f"the pull request for the pushed branch {branch} did not open; open it by hand")
     return url, f"{repo.name}: {approval}"
 
 
-def propose(
-    repo: Repo, token: str, branch: str, report: Path, fixes: str, environment: dict[str, str], author: Author
-) -> Proposed:
+def propose(repo: Repo, token: str, branch: str, report: Path, fixes: str, environment: dict[str, str]) -> Proposed:
     found = Proposed([], [])
     if changed(repo, branch):
         body = read_as_agent(report)
@@ -159,7 +146,7 @@ def propose(
         elif (check := failing_check(repo, environment)) is not None:
             found.dropped.append(dropped(repo, f"`{check}` failed in the final checks"))
         else:
-            found.add(*reviewed(repo, token, branch, body + fixes, author))
+            found.add(*reviewed(repo, token, branch, body + fixes))
     discard(repo, branch)
     return found
 
@@ -187,11 +174,10 @@ def claude_session(
     return asyncio.run(work(request, agent_options, config.sessions.minutes))
 
 
-def codex_session(config: Config, request: str, cwd: Path, bugsink: Bugsink, issue: str) -> str | None:
-    trace = asyncio.run(bugsink.stacktrace(issue))
+# the alert's own issue is named in the pull request whether or not the session names it with resolve_fixed
+def took_on(bugsink: Bugsink, issue: str) -> str:
     bugsink.fixed.append(issue)
-    told = request + CODEX_SESSION.format(skills=cwd / PROJECT_SETTINGS / SKILLS.name, trace=trace)
-    return codex.code(told, cwd, config.git.environment(), config.sessions.minutes)
+    return ISSUE_SESSION.format(issue=issue, trace=asyncio.run(bugsink.stacktrace(issue)))
 
 
 def bugsink_of(config: Config) -> Bugsink | None:
@@ -210,16 +196,13 @@ def session(config: Config, stamp: str, message: str | None, where: Where, issue
     product = None if config.repository.skills is None else repo.path / config.repository.skills
     install_skills(SKILLS, product, cwd)
     request = render(config, repo, token, message, report)
-    if issue is None or bugsink is None:
-        summary = claude_session(config, token, request, (cwd, report), bugsink, where)
-        author = Author(CLAUDE_FOOTER, codex.review)
-    else:
-        summary = codex_session(config, request, cwd, bugsink, issue)
-        author = Author(CODEX_FOOTER, partial(claude_review, config.sessions.model))
+    if issue is not None and bugsink is not None:
+        request += took_on(bugsink, issue)
+    summary = claude_session(config, token, request, (cwd, report), bugsink, where)
     agent_run(ROOT, *STOP_LEFTOVERS)
-    fixed = [] if bugsink is None else bugsink.fixed
+    fixed = [] if bugsink is None else list(dict.fromkeys(bugsink.fixed))
     fixes = "".join(f"\n\nBugsink: {issue}" for issue in fixed)
-    found = propose(repo, token, branch, report, fixes, config.git.environment(), author)
+    found = propose(repo, token, branch, report, fixes, config.git.environment())
     if config.backend.record_runs:
         publish_run(config.backend.url, secret(BACKEND_KEY), stamp, len(found.pull_requests), len(fixed))
     return Outcome(tuple(found.pull_requests), tuple(found.dropped), summary)

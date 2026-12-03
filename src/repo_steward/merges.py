@@ -21,8 +21,9 @@ from repo_steward.github import (
     workflow_runs,
 )
 from repo_steward.inbox import Inbox
+from repo_steward.limits import CODEX
 from repo_steward.proposals import Proposals
-from repo_steward.reviews import APPROVED, REVIEWERS
+from repo_steward.reviews import APPROVED
 
 CHECK_EVERY = timedelta(minutes=2)
 OWNER_MERGE_NOTE = "🧑 {url} needs the owner's merge: it changes {paths}"
@@ -108,12 +109,11 @@ class Merges:
             self.inbox.threads.note(thread, NEEDS_ENABLE.format(verbs=proposal.reason, hosts=proposal.host))
 
     def approved(self, pull: dict[str, Any]) -> bool:
-        approvals = (APPROVED.format(reviewer=reviewer, commit=pull["head"]["sha"]) for reviewer in REVIEWERS)
-        if pull["body"] is not None and any(approval in pull["body"] for approval in approvals):
+        if pull["body"] is not None and APPROVED.format(reviewer=CODEX, commit=pull["head"]["sha"]) in pull["body"]:
             return True
         if pull["html_url"] not in self.unreviewed:
             self.unreviewed.add(pull["html_url"])
-            logger.info(f"{pull['html_url']} is not merged: no review approved its head {pull['head']['sha']}")
+            logger.info(f"{pull['html_url']} is not merged: Codex did not approve its head {pull['head']['sha']}")
         return False
 
     # shortcut: the held heads are kept in memory, so a restart tells the thread once more

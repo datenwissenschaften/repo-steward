@@ -12,7 +12,7 @@ One owner, one repository, and a platform with many moving parts: a TAS search o
 | --- | --- |
 | The owner's requests from the phone | The console at `steward.retrospeedlab.com`, in RetroSpeedLab's brass-on-ink theme |
 | A red CI on `main` | Reproduced with the suite's checks and fixed, in the code, the tests or the workflow |
-| Errors in the search, the stream, the website and the lakehouse | Bugsink alerts become cards; Codex writes the fix, Claude reviews it |
+| Errors in the search, the stream, the website and the lakehouse | Bugsink alerts become cards; Claude writes the fix, Codex reviews it |
 | Disk, containers and services on the servers | Bugsink's server projects go to a Claude session with the ops verbs; destructive steps wait for the owner's signed approval |
 | The suite's implementation plans | One step per session and per pull request, while nothing else waits |
 | The most important open work | `repo-steward run` every three hours, guided by the product brief |

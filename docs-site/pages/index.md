@@ -7,7 +7,7 @@
 You ask, it opens a pull request. Between requests it works your implementation plans one pull request at a time. Claude Code writes, Codex reviews the exact commit, and CI decides what merges.
 
 - **Your console, your phone.** The steward serves its own web console on your domain. You install it from the browser, sign in with Discord, and every request, answer, approval and alert is one card. A push reaches your phone when a request is answered, an approval waits or something fails.
-- **Nothing merges on one model's word.** Every commit passes your repository's own checks again and a review by the other model. A rejected commit is dropped, and its reason goes to the next session.
+- **Nothing merges on one model's word.** Claude Code writes every change, and every commit passes your repository's own checks again and a review by Codex. A rejected commit is dropped, and its reason goes to the next session.
 - **CI decides.** Only a green pull request whose head commit was approved is squash-merged. A red one is closed, and its failed steps' logs go into the retry. Pull requests that touch your owner paths wait for you.
 - **It respects your limits.** A Claude or Codex usage limit pauses the sessions until the reset, and quiet windows hold merges and plan sessions while other jobs run.
 - **Your other services use the same console.** A small [producer API](producer-api.md) lets any service put a card in front of you and take your answer back.
