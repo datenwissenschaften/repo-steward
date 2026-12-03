@@ -51,6 +51,7 @@ def commit(path: Path, name: str) -> None:
 @pytest.fixture
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
     monkeypatch.setattr(repos, "AS_AGENT", ())
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "agent.gitconfig"))
     origin = tmp_path / "origin.git"
     run(tmp_path, "init", "--quiet", "--bare", "--initial-branch=main", str(origin))
     seed = tmp_path / "seed"
@@ -79,6 +80,14 @@ def test_the_agent_commit_reaches_github_through_the_mirror(repo: Repo) -> None:
 
     assert title(repo, BRANCH) == "fix: change.py"
     assert mirror_git(repo, "ls-remote", "origin", BRANCH).split()[0] == reviewed
+
+
+def test_the_agent_trusts_only_the_mirror_and_the_image_trusts_nothing(repo: Repo, tmp_path: Path) -> None:
+    prepare(repo, BRANCH)
+    config = tmp_path / "agent.gitconfig"
+
+    assert run(tmp_path, "config", "--file", str(config), "--get-all", "safe.directory").split() == [str(repo.mirror)]
+    assert "safe.directory" not in (Path(__file__).parents[1] / "deploy" / "Dockerfile").read_text(encoding="utf-8")
 
 
 def test_an_untouched_repository_has_no_change(repo: Repo) -> None:

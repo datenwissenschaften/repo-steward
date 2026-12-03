@@ -75,7 +75,15 @@ def sync(repo: Repo, token: str) -> None:
     github_git(token, "-C", str(repo.mirror), "fetch", "--quiet", "origin", f"+refs/heads/{MAIN}:refs/heads/{MAIN}")
 
 
+# git refuses a repository another user owns; the agent trusts only the mirror, in its own config, so no
+# repository the agent writes is ever trusted by the steward's user
+def trust_mirror(repo: Repo) -> None:
+    mirror = str(repo.mirror)
+    agent_run(ROOT, "git", "config", "--global", "--replace-all", "--fixed-value", "safe.directory", mirror, mirror)
+
+
 def prepare(repo: Repo, branch: str) -> None:
+    trust_mirror(repo)
     if not (repo.path / ".git").is_dir():
         agent_run(ROOT, "git", "clone", "--quiet", "--no-local", str(repo.mirror), str(repo.path))
     agent_git(repo, "remote", "set-url", "origin", str(repo.mirror))

@@ -12,8 +12,6 @@ RUN test -n "${PRODUCT_PACKAGES+set}" || { echo "pass --build-arg PRODUCT_PACKAG
     && apt-get update \
     && apt-get install --yes --no-install-recommends git ca-certificates curl openssh-client procps sudo unzip ${PRODUCT_PACKAGES} \
     && rm -rf /var/lib/apt/lists/* \
-    # the agent clones the steward's bare mirror, which the maintainer user owns
-    && git config --system --add safe.directory '*' \
     && useradd --uid 10001 --create-home maintainer \
     && useradd --uid 10002 --create-home agent
 COPY --from=uv /uv /uvx /bin/
