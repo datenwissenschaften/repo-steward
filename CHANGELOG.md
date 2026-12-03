@@ -4,9 +4,33 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.0] - Unreleased
+
 ### Added
 
+- The owner's console: `repo-steward inbox` serves an installable web app (PWA) on its own vhost, set by `console.url`. Requests, threads with their notes, *Work on it* / *Done, check again* / *Dismiss*, plan and pull request results, Bugsink alert cards, ops approvals and enabling cards all live there.
+- Every screen is A2UI protocol v1.0 with the basic catalog, built with `a2ui-core` 0.8.0, streamed over Server-Sent Events and rendered by the official Lit renderer, `@a2ui/lit` and `@a2ui/web_core` 0.17.0.
+- Sign-in with Discord OAuth2 (authorization code with PKCE, scope `identify`); only the configured owner gets a session.
+- Web Push to the owner's phone when a request is answered, an approval waits or something fails.
+- A producer API: other services put A2UI cards into the console with `CONSOLE_API_KEY` and take the owner's actions back.
+- An optional `console.theme`; the package's look is neutral.
 - A changelog, a security policy and a contributing guide.
+
+### Changed
+
+- Approve and Deny open the backend's decision page, `GET /maintainer/decisions/{component}`, which signs the owner in itself before it signs; the steward then fetches the signature. `/maintainer/actions` is no longer used.
+- New secrets: `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `CONSOLE_SESSION_SECRET`, `VAPID_PRIVATE_KEY` and `CONSOLE_API_KEY`. The state starts fresh in `inbox.json`.
+- CI lints, tests and builds the console; the wheel and the image carry it.
+
+### Removed
+
+- The Discord inbox: the channel, the bot token, threads and the Components v2 cards. The config's `discord:` section is replaced by `console:`.
+
+### Security
+
+- The image no longer turns off git's ownership check for every repository (`safe.directory '*'`). The agent trusts only the steward's bare mirror, in its own git config, so a `.git/config` the agent writes can never run as the steward's user.
+- The approver's signing key stays on the backend: the console's approvals go through the backend's own sign-in, so the agent's harness cannot approve its own commands.
+- The console's session cookie is `Secure`, `HttpOnly` and `SameSite=Strict`; actions need a CSRF token and the console's `Origin`; a strict Content-Security-Policy covers every page.
 
 ## [0.1.0] - 2026-12-03
 
@@ -23,5 +47,6 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 - RetroSpeedLab's configuration and product brief as the worked example.
 - CI with ruff, mypy, pytest and gitleaks, and PyPI trusted publishing on GitHub releases.
 
-[Unreleased]: https://github.com/datenwissenschaften/repo-steward/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/datenwissenschaften/repo-steward/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/datenwissenschaften/repo-steward/releases/tag/v0.1.0
