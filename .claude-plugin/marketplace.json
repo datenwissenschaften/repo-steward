@@ -1,0 +1,13 @@
+{
+  "name": "repo-steward",
+  "description": "A marketplace for the repo-steward maintainer skills.",
+  "owner": {
+    "name": "datenwissenschaften"
+  },
+  "plugins": [
+    {
+      "name": "repo-steward",
+      "source": "./"
+    }
+  ]
+}
