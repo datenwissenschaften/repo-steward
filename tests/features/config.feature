@@ -6,7 +6,7 @@ Feature: One validated configuration
     When the steward loads examples/retrospeedlab/steward.yaml
     Then it maintains datenwissenschaften/retro-speedlab-suite
     And a pull request that touches deploy/ waits for the owner's merge
-    And the Discord channel comes from the environment
+    And the console admits only the owner from the environment
 
   Scenario: A private value the environment lacks stops the steward
     Given the vault has not set DISCORD_OWNER_ID

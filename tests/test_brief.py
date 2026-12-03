@@ -1,4 +1,4 @@
-from repo_steward.interface.brief import ELLIPSIS, MESSAGE_LENGTH, brief
+from repo_steward.console.brief import ELLIPSIS, MESSAGE_LENGTH, brief
 
 
 def test_a_short_message_stays_as_it_is() -> None:

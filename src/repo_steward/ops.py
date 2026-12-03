@@ -9,11 +9,12 @@ from loguru import logger
 from ops_gate.gate import WORD
 from ops_gate.table import Table, checked_table
 
+from repo_steward.backend import Backend
 from repo_steward.bugsink import answer
+from repo_steward.console.lifecycle import OWNER_NOTE
 from repo_steward.github import MAIN, file_at
-from repo_steward.interface.clicks import DiscordClicks
-from repo_steward.interface.lifecycle import OWNER_NOTE
-from repo_steward.proposals import Proposal, Proposals, new_id
+from repo_steward.proposals import Proposal, Proposals
+from repo_steward.state import new_id
 
 SSH_CONFIG = Path("/ops/ssh_config")
 SERVER_NAME = "ops"
@@ -23,7 +24,9 @@ SSH_FAILED = 255
 TIMED_OUT = 124
 OUTPUT_SHOWN = 12000
 REFUSAL = "refused: "
-NO_THREAD = "This run has no Discord thread, so nothing can be proposed; name the step and its reason in the report."
+NO_THREAD = (
+    "This run has no thread in the console, so nothing can be proposed; name the step and its reason in the report."
+)
 PROPOSED = "The owner sees Approve and Deny on this item's card: Approve runs it once, Deny means it never runs."
 
 Runner = Callable[[list[str]], tuple[int, str]]
@@ -98,7 +101,7 @@ def verb_tool(ops: Ops, verb: str, entry: dict[str, Any]) -> SdkMcpTool[Any]:
     return tool(tool_name(verb), about, {"host": str, **kinds})(handle)
 
 
-def propose_tool(ops: Ops, proposals: Proposals, backend: DiscordClicks, thread: str | None) -> SdkMcpTool[Any]:
+def propose_tool(ops: Ops, proposals: Proposals, backend: Backend, thread: str | None) -> SdkMcpTool[Any]:
     async def propose(arguments: dict[str, Any]) -> dict[str, Any]:
         host, words = arguments["host"], (arguments["verb"], *arguments["arguments"].split())
         if thread is None:
@@ -115,7 +118,7 @@ def propose_tool(ops: Ops, proposals: Proposals, backend: DiscordClicks, thread:
     return tool(PROPOSE, about, {"host": str, "verb": str, "arguments": str, "reason": str})(propose)
 
 
-def ops_server(ops: Ops, proposals: Proposals, backend: DiscordClicks, thread: str | None) -> McpSdkServerConfig:
+def ops_server(ops: Ops, proposals: Proposals, backend: Backend, thread: str | None) -> McpSdkServerConfig:
     verbs = [verb_tool(ops, verb, entry) for verb, entry in ops.table["verbs"].items() if entry["class"] != "approval"]
     return create_sdk_mcp_server(name=SERVER_NAME, tools=[*verbs, propose_tool(ops, proposals, backend, thread)])
 

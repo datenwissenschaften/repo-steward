@@ -10,3 +10,6 @@ __pycache__/
 coverage.xml
 dist/
 build/
+node_modules/
+# the console is built by npm into the package, in CI, the release and the image
+src/repo_steward/console/static/

@@ -10,8 +10,8 @@ from typing import Any
 from ops_gate.table import Table
 
 from repo_steward.ops import Ops
-from repo_steward.proposals import ENABLE, Proposal, new_id
-from repo_steward.state import loaded, saved
+from repo_steward.proposals import ENABLE, Proposal
+from repo_steward.state import loaded, new_id, saved
 
 ENABLINGS_FILE = "enablings.json"
 COMMIT_SHOWN = 16

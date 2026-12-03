@@ -9,9 +9,9 @@ from loguru import logger
 from repo_steward.enablings import GATE_TABLE, Enablings, enabling
 from repo_steward.github import file_at, head_commit, path_commits
 from repo_steward.inbox import Inbox
-from repo_steward.interface.components import note
 from repo_steward.ops import Ops
 from repo_steward.proposals import ENABLE, Proposals
+from repo_steward.state import new_id
 
 DIGEST = re.compile(r"\b[0-9a-f]{64}\b")
 RETRY_AFTER = timedelta(minutes=10)
@@ -72,7 +72,7 @@ class Drift:
         if proposal is None:
             return
         text = DRIFT_NOTE.format(commit=commit[:7], hosts=", ".join(stale), verbs=proposal.reason)
-        message = self.inbox.channel.send(note(text))
-        self.inbox.threads.open(message, text, False)
-        self.proposals.add(replace(proposal, thread=message))
+        thread = new_id()
+        self.inbox.threads.open(thread, text, False, True)
+        self.proposals.add(replace(proposal, thread=thread))
         logger.info(f"The ops table of {commit[:7]} waits for the owner's Enable on {', '.join(stale)}")

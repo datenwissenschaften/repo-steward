@@ -8,17 +8,15 @@ from kanso_runner.plans import SPLIT, open_steps
 
 from repo_steward import plans
 from repo_steward.config import QuietWindows
-from repo_steward.discord import Channel
 from repo_steward.followups import Outcome
 from repo_steward.github import PULL_CLOSED, PULL_MERGED, PullState
 from repo_steward.inbox import Inbox
-from repo_steward.interface.components import note
 from repo_steward.limits import CLAUDE, UsageLimit
 from repo_steward.plans import FINISHED, FIRST, PAUSED, RESUMED, STOPPED, Plans
 from repo_steward.sessions import Sessions
 from repo_steward.state import Request, load_state
 from tests.conftest import example
-from tests.test_inbox import CHANNEL, MESSAGES, OWNER, FakeDiscord, posted, started
+from tests.test_inbox import Pushes
 
 SUITE_PLAN = """# retro-speedlab-suite: implementation plan
 
@@ -115,8 +113,8 @@ def quiet(hours: int) -> QuietWindows:
 
 class Runner:
     def __init__(self, tmp_path: Path, texts: dict[str, str], outcome: Outcome | None) -> None:
-        self.inbox = Inbox(Channel("token", CHANNEL), OWNER, tmp_path, lambda text: self.plans.command(text))
-        self.inbox.state.after = "100"
+        self.pushes = Pushes()
+        self.inbox = Inbox(tmp_path, lambda text: self.plans.command(text), self.pushes)
         self.texts = texts
         self.requests: list[str] = []
         self.outcome = outcome
@@ -145,14 +143,13 @@ class Runner:
             self.plans.poll()
 
 
-def sent(text: str) -> tuple[str, str, Any]:
-    return ("POST", MESSAGES, {**note(text), "allowed_mentions": {"parse": []}})
+def notices(runner: Runner) -> list[str]:
+    return [notice.text for notice in runner.inbox.state.notices]
 
 
 def test_an_idle_maintainer_works_the_next_step_and_waits_for_its_pull_request(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    FakeDiscord(monkeypatch, [])
     github = FakeGithub(monkeypatch)
     runner = Runner(tmp_path, {"suite": SUITE_PLAN}, DONE)
     runner.poll()
@@ -176,7 +173,6 @@ def test_an_idle_maintainer_works_the_next_step_and_waits_for_its_pull_request(
 def test_owner_requests_bugsink_issues_quiet_windows_and_pauses_go_first(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    FakeDiscord(monkeypatch, [])
     FakeGithub(monkeypatch)
     runner = Runner(tmp_path, {"suite": SUITE_PLAN}, DONE)
     runner.inbox.state.pending = [Request("owner", "101", "101", "Fix it")]
@@ -198,7 +194,6 @@ def test_owner_requests_bugsink_issues_quiet_windows_and_pauses_go_first(
 
 
 def test_an_owner_request_waits_while_a_plan_session_runs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    FakeDiscord(monkeypatch, [])
     runner = Runner(tmp_path, {}, DONE)
     runner.plans.running = Future()
     runner.inbox.state.pending = [Request("owner", "101", "101", "Fix it")]
@@ -208,7 +203,6 @@ def test_an_owner_request_waits_while_a_plan_session_runs(monkeypatch: pytest.Mo
 
 
 def test_a_usage_limit_pauses_every_session(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    FakeDiscord(monkeypatch, [])
     FakeGithub(monkeypatch)
     runner = Runner(tmp_path, {"suite": SUITE_PLAN}, None)
     runner.poll()
@@ -220,18 +214,19 @@ def test_a_usage_limit_pauses_every_session(monkeypatch: pytest.MonkeyPatch, tmp
 def test_a_step_that_fails_twice_pauses_its_plan_in_a_thread_and_the_next_plan_goes_on(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    fake = FakeDiscord(monkeypatch, [])
     FakeGithub(monkeypatch)
     runner = Runner(tmp_path, {"suite": SUITE_PLAN, "music-ab": DESIGN_PLAN}, NOTHING)
     runner.poll()
-    assert fake.written() == []
+    assert runner.inbox.threads.known == {}
     runner.poll()
 
     assert "The last run of this work ended with: Nothing changed" in runner.requests[1]
     text = STOPPED.format(
         name="suite", path="docs/suite-implementation-plan.md", step=open_steps(SUITE_PLAN)[0], reason="Nothing changed"
     )
-    assert fake.written() == [sent(text), started("300", text.splitlines()[0])]
+    [(thread, opened)] = runner.inbox.threads.known.items()
+    assert (opened.text, opened.alert) == (text, False)
+    assert [push[:2] for push in runner.pushes] == [(thread, text.splitlines()[0])]
     assert load_state(runner.inbox.path).plans.stopped == ["suite"]
 
     runner.poll()
@@ -241,7 +236,6 @@ def test_a_step_that_fails_twice_pauses_its_plan_in_a_thread_and_the_next_plan_g
 def test_a_red_plan_pull_request_is_closed_and_its_logs_go_to_the_next_session(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    FakeDiscord(monkeypatch, [])
     github = FakeGithub(monkeypatch)
     runner = Runner(tmp_path, {"suite": SUITE_PLAN}, DONE)
     runner.poll()
@@ -257,7 +251,6 @@ def test_a_red_plan_pull_request_is_closed_and_its_logs_go_to_the_next_session(
 def test_a_plan_pull_request_closed_without_a_merge_counts_as_a_failure(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    FakeDiscord(monkeypatch, [])
     github = FakeGithub(monkeypatch)
     runner = Runner(tmp_path, {"suite": SUITE_PLAN}, DONE)
     runner.poll()
@@ -269,7 +262,6 @@ def test_a_plan_pull_request_closed_without_a_merge_counts_as_a_failure(
 
 
 def test_a_deleted_plan_is_announced_as_finished_once(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    fake = FakeDiscord(monkeypatch, [])
     FakeGithub(monkeypatch)
     runner = Runner(tmp_path, {"suite": SUITE_PLAN}, DONE)
     runner.poll()
@@ -277,7 +269,7 @@ def test_a_deleted_plan_is_announced_as_finished_once(monkeypatch: pytest.Monkey
     runner.poll()
     runner.poll()
 
-    assert fake.written() == [sent(FINISHED.format(name="suite"))]
+    assert notices(runner) == [FINISHED.format(name="suite")]
     assert runner.plans.work.plan is None
 
 
@@ -285,29 +277,27 @@ def test_a_deleted_plan_is_announced_as_finished_once(monkeypatch: pytest.Monkey
     ("said", "answer", "paused"),
     [("Pause plans", PAUSED, True), ("resume plans", RESUMED, False)],
 )
-def test_the_owner_pauses_and_resumes_plans_from_the_channel(
+def test_the_owner_pauses_and_resumes_plans_from_the_console(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, said: str, answer: str, paused: bool
 ) -> None:
-    fake = FakeDiscord(monkeypatch, [posted("101", OWNER, said)])
     FakeGithub(monkeypatch)
     runner = Runner(tmp_path, {}, DONE)
-    runner.inbox.poll()
+    runner.inbox.ask(said)
 
     assert runner.inbox.state.pending == []
     assert load_state(runner.inbox.path).plans.paused is paused
-    [(_, _, body)] = fake.written()
-    assert body["message_reference"]["message_id"] == "101"
-    assert answer in str(body)
+    [notice] = notices(runner)
+    assert answer in notice
 
 
 def test_work_on_a_plan_moves_it_first_and_lifts_its_pause(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    fake = FakeDiscord(monkeypatch, [posted("101", OWNER, "work on music-ab"), posted("102", OWNER, "work on the HUD")])
     github = FakeGithub(monkeypatch)
     github.files = {"docs/music-ab-implementation-plan.md"}
     runner = Runner(tmp_path, {"suite": SUITE_PLAN, "music-ab": DESIGN_PLAN}, DONE)
     runner.plans.work.stopped = ["music-ab"]
-    runner.inbox.poll()
+    runner.inbox.ask("work on music-ab")
+    runner.inbox.ask("work on the HUD")
 
     assert [request.text for request in runner.inbox.state.pending] == ["work on the HUD"]
     assert (runner.plans.work.first, runner.plans.work.stopped) == ("music-ab", [])
-    assert FIRST.format(name="music-ab") in str(fake.written()[0])
+    assert notices(runner) == [FIRST.format(name="music-ab")]

@@ -7,15 +7,14 @@ import pytest
 from claude_agent_sdk import SdkMcpTool
 from ops_gate.table import load_table
 
-from repo_steward.discord import Channel
-from repo_steward.interface.clicks import DiscordClicks
+from repo_steward.backend import Backend
 from repo_steward.ops import NO_THREAD, PROPOSED, Ops, propose_tool, tool_names, verb_tool
 from repo_steward.proposals import Proposal, Proposals
 from tests.conftest import TABLE
-from tests.test_inbox import API, CHANNEL, FakeDiscord
+from tests.test_inbox import inbox
 
 
-class FakeBackend(DiscordClicks):
+class FakeBackend(Backend):
     def __init__(self) -> None:
         super().__init__("https://api.example.com", "key")
         self.proposed: list[Proposal] = []
@@ -59,16 +58,15 @@ def test_a_verb_tool_sends_exactly_its_gate_command_and_posts_one_line() -> None
     assert answer.startswith("exit 0\n$ /usr/bin/dokku logs")
 
 
-def test_a_verb_tool_still_answers_when_its_thread_is_deleted(monkeypatch: pytest.MonkeyPatch) -> None:
-    fake = FakeDiscord(monkeypatch, [])
-    fake.gone.add(f"{API}/700/messages")
+def test_a_verb_tool_still_answers_when_its_thread_is_dismissed(tmp_path: Path) -> None:
+    owner_inbox = inbox(tmp_path)
     ssh = FakeSsh(0, "/dev/sda1 90% /")
-    ops = Ops(load_table(TABLE), ssh, Channel("token", CHANNEL).inside("700").post)
+    ops = Ops(load_table(TABLE), ssh, lambda text: owner_inbox.threads.note("700", text))
 
     answer = called(verb(ops, "disk"), {"host": "main"})
 
     assert answer == "exit 0\n/dev/sda1 90% /"
-    assert [(method, path) for method, path, _ in fake.written()] == [("POST", f"{API}/700/messages")]
+    assert owner_inbox.threads.known == {}
 
 
 def test_a_refusal_is_posted_with_the_gate_reason() -> None:
@@ -111,13 +109,14 @@ def test_a_proposal_needs_a_thread_and_an_approval_verb(tmp_path: Path) -> None:
     assert ssh.said == ["🧑 Needs the owner: Approve `retire` on main."]
 
 
-def test_text_posted_from_a_session_is_redacted(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    fake = FakeDiscord(monkeypatch, [])
+def test_text_shown_from_a_session_is_redacted(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("GITHUB_TOKEN", "redact-me-please")
-    ops = Ops(load_table(TABLE), FakeSsh(0, ""), Channel("token", CHANNEL).inside("700").post)
+    owner_inbox = inbox(tmp_path)
+    owner_inbox.threads.open("700", "Check redact-me-please", False, False)
+    ops = Ops(load_table(TABLE), FakeSsh(0, ""), lambda text: owner_inbox.threads.note("700", text))
     asked = {"host": "main", "verb": "retire", "arguments": "", "reason": "the token redact-me-please leaked"}
     called(propose_tool(ops, Proposals(tmp_path), FakeBackend(), "700"), asked)
-    Channel("token", CHANNEL).edit("1", {"content": "summary: redact-me-please"})
+    owner_inbox.notice("summary: redact-me-please")
 
-    written = str(fake.written())
-    assert "redact-me-please" not in written and written.count("[Filtered]") == 1
+    shown = str(owner_inbox.state)
+    assert "redact-me-please" not in shown and shown.count("[Filtered]") == 2

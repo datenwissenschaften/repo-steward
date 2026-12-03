@@ -4,11 +4,11 @@ from datetime import UTC, datetime
 
 from loguru import logger
 
+from repo_steward.console.lifecycle import PAUSED_NOTE, WORKING_NOTE
 from repo_steward.followups import Followups, Outcome
 from repo_steward.inbox import Inbox
-from repo_steward.interface.lifecycle import PAUSED_NOTE, WORKING_NOTE
 from repo_steward.limits import UsageLimit
-from repo_steward.state import Request, save_state
+from repo_steward.state import Request
 
 RUN_FAILED = "the run failed: {error!r}"
 
@@ -40,7 +40,7 @@ class Sessions:
         pending = self.inbox.state.pending
         start = int(self.running is not None)
         pending[start:] = sorted(pending[start:], key=lambda request: request.thread != thread)
-        save_state(self.inbox.path, self.inbox.state)
+        self.inbox.save()
 
     def step(self) -> None:
         if self.running is not None:
@@ -58,7 +58,7 @@ class Sessions:
     def finish(self, running: Future[Outcome | None]) -> None:
         pending = self.inbox.state.pending
         if pending[:1] != [self.current]:
-            logger.info(f"Discord request {self.current} was deleted, so its result is dropped")
+            logger.info(f"Request {self.current} was dismissed, so its result is dropped")
             return
         if isinstance(error := running.exception(), UsageLimit):
             self.paused_until = error.until
@@ -67,7 +67,7 @@ class Sessions:
             logger.warning(f"{error}; sessions pause")
             return
         if error is not None:
-            logger.opt(exception=error).error(f"A Discord request raised: {error!r}")
+            logger.opt(exception=error).error(f"A request raised: {error!r}")
             self.followups.retry(self.close().thread, RUN_FAILED.format(error=error))
             return
         outcome = running.result()
@@ -79,6 +79,6 @@ class Sessions:
     def close(self) -> Request:
         request = self.inbox.state.pending.pop(0)
         self.current = None
-        save_state(self.inbox.path, self.inbox.state)
-        logger.info(f"Discord request {request.message} is done")
+        self.inbox.save()
+        logger.info(f"Request {request.message} is done")
         return request

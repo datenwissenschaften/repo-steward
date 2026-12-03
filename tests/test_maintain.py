@@ -6,8 +6,8 @@ import pytest
 from ops_gate.table import load_table
 
 from repo_steward import approvals, maintain, ops, runs
+from repo_steward.backend import Backend
 from repo_steward.enablings import Enablings
-from repo_steward.interface.clicks import DiscordClicks
 from repo_steward.proposals import Proposal, Proposals
 from repo_steward.repos import Repo
 from repo_steward.reviews import APPROVED, Verdict
@@ -73,7 +73,7 @@ def test_a_commit_its_reviewer_rejects_is_dropped(monkeypatch: pytest.MonkeyPatc
     ]
 
 
-class Backend(DiscordClicks):
+class SigningBackend(Backend):
     def __init__(self, signed: bool) -> None:
         super().__init__("https://api.example.com", "upload-key")
         self.signed = signed
@@ -84,7 +84,9 @@ class Backend(DiscordClicks):
         return f"approval=1.{proposal}.signature"
 
 
-def approved_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, backend: Backend, ssh: list[list[str]]) -> Proposals:
+def approved_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, backend: SigningBackend, ssh: list[list[str]]
+) -> Proposals:
     said: list[str] = []
 
     def run(command: list[str]) -> tuple[int, str]:
@@ -110,7 +112,7 @@ def test_an_approved_step_runs_off_the_button_loop_and_is_deleted_only_once_it_r
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     ssh: list[list[str]] = []
-    proposals = approved_on(tmp_path, monkeypatch, Backend(True), ssh)
+    proposals = approved_on(tmp_path, monkeypatch, SigningBackend(True), ssh)
 
     assert [proposal.id for proposal in proposals.all()] == ["e5f6a7b8"]
     assert len(ssh) == 2
@@ -120,7 +122,7 @@ def test_an_approval_the_backend_cannot_sign_keeps_its_proposal(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     ssh: list[list[str]] = []
-    proposals = approved_on(tmp_path, monkeypatch, Backend(False), ssh)
+    proposals = approved_on(tmp_path, monkeypatch, SigningBackend(False), ssh)
 
     assert [proposal.id for proposal in proposals.all()] == ["a1b2c3d4", "e5f6a7b8"]
     assert ssh == []

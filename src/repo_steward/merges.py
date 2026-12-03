@@ -4,10 +4,12 @@ from typing import Any
 from loguru import logger
 
 from repo_steward.config import QuietWindows, Repository
+from repo_steward.console.lifecycle import BUGSINK_CONFIRMS, MERGED_NOTE, RED_NOTE
 from repo_steward.enablings import NEEDS_ENABLE, enabling
 from repo_steward.github import (
     CI_FAILED,
     CI_PASSED,
+    PULL_URL,
     ci_state,
     close_pull,
     delete_branch,
@@ -19,8 +21,6 @@ from repo_steward.github import (
     workflow_runs,
 )
 from repo_steward.inbox import Inbox
-from repo_steward.interface.histories import PULL_URL, Histories
-from repo_steward.interface.lifecycle import BUGSINK_CONFIRMS, MERGED_NOTE, RED_NOTE
 from repo_steward.proposals import Proposals
 from repo_steward.reviews import APPROVED, REVIEWERS
 
@@ -40,12 +40,12 @@ def failures(runs: list[dict[str, Any]]) -> str:
     return "; ".join(f"{run['name']} {run['html_url']}" for run in runs if run["conclusion"] == "failure")
 
 
-def pull_threads(inbox: Inbox, histories: Histories) -> dict[str, str]:
+def pull_threads(inbox: Inbox) -> dict[str, str]:
     return {
         f"https://github.com/{repository}/pull/{number}": thread
-        for thread in inbox.threads.known
-        for said in histories.of(thread)
-        for repository, number in PULL_URL.findall(said.text)
+        for thread, kept in inbox.threads.known.items()
+        for note in kept.notes
+        for repository, number in PULL_URL.findall(note.text)
     }
 
 
@@ -53,7 +53,6 @@ class Merges:
     def __init__(
         self,
         inbox: Inbox,
-        histories: Histories,
         repository: Repository,
         table: str | None,
         quiet: QuietWindows,
@@ -62,7 +61,6 @@ class Merges:
     ) -> None:
         self.inbox = inbox
         self.proposals = proposals
-        self.histories = histories
         self.repository = repository
         self.table = table
         self.quiet = quiet
@@ -77,7 +75,7 @@ class Merges:
         if now < self.due:
             return
         self.due = now + CHECK_EVERY
-        threads = pull_threads(self.inbox, self.histories)
+        threads = pull_threads(self.inbox)
         for pull in own_pulls(self.token, self.repository.name, self.repository.branch_prefix):
             self.check(self.repository.name, pull, threads.get(pull["html_url"], None), now)
 

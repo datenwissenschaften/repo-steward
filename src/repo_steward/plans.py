@@ -9,6 +9,7 @@ from kanso_runner.plans import PLAN_PATH, Progress, chosen, request
 from loguru import logger
 
 from repo_steward.config import QuietWindows, Repository
+from repo_steward.console.lifecycle import REASON_LENGTH, reason_of
 from repo_steward.followups import AGAIN, Outcome
 from repo_steward.github import (
     CI_FAILED,
@@ -24,12 +25,10 @@ from repo_steward.github import (
     workflow_runs,
 )
 from repo_steward.inbox import Inbox
-from repo_steward.interface.components import note
-from repo_steward.interface.lifecycle import REASON_LENGTH, reason_of
 from repo_steward.limits import UsageLimit
 from repo_steward.merges import WORK_AGAIN, failures
 from repo_steward.sessions import RUN_FAILED, Sessions
-from repo_steward.state import PlanWork, save_state
+from repo_steward.state import PlanWork, new_id
 
 CHECK_EVERY = timedelta(minutes=5)
 FAILURES_ALLOWED = 2
@@ -50,7 +49,7 @@ STOPPED = """⏸️ The {name} plan paused: a step failed twice
 
 The last failure: {reason}
 
-Reply here to continue it, or say `work on {name}` to retry it."""
+Reply in this thread to continue it, or send `work on {name}` to retry it."""
 
 
 def steered(work: PlanWork, said: str, exists: Callable[[str], bool]) -> str | None:
@@ -72,7 +71,7 @@ class PlanRecord:
 
     def forget(self, texts: dict[str, str]) -> None:
         if self.work.plan is not None and self.work.plan not in texts:
-            self.inbox.channel.post(FINISHED.format(name=self.work.plan))
+            self.inbox.notice(FINISHED.format(name=self.work.plan))
             self.work.plan, self.work.step, self.work.failures, self.work.note = None, None, 0, None
         if self.work.first not in texts:
             self.work.first = None
@@ -105,13 +104,13 @@ class PlanRecord:
             name = self.work.plan
             shown = reason[:REASON_LENGTH]
             text = STOPPED.format(name=name, path=PLAN_PATH.format(name=name), step=self.work.step, reason=shown)
-            self.inbox.threads.open(self.inbox.channel.send(note(text)), text, False)
+            self.inbox.threads.open(new_id(), text, False, True)
             self.work.stopped.append(name)
             self.work.failures = 0
         self.save()
 
     def save(self) -> None:
-        save_state(self.inbox.path, self.inbox.state)
+        self.inbox.save()
 
 
 # the product's hold switch answers {"paused": true} while the owner holds every change back

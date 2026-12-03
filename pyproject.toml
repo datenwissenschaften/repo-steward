@@ -1,26 +1,37 @@
 [project]
 name = "repo-steward"
-version = "0.1.0"
-description = "An AI maintainer that runs your repository: requests from Discord, plans worked one pull request at a time, two models reviewing each other, CI deciding"
+version = "0.2.0"
+description = "An AI maintainer that runs your repository: you talk to it in your own console on your phone, it works your plans one pull request at a time, two models review each other, CI decides"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "src/repo_steward/skills/LICENSE-*"]
 authors = [{ name = "datenwissenschaften" }]
 requires-python = ">=3.12,<4.0"
 dependencies = [
+    "a2ui-core==0.8.0",
+    "authlib>=1.9,<2",
+    # authlib's httpx client runs on httpx2
+    "httpx2>=2.17,<3",
     "cachetools>=6,<9",
     "claude-agent-sdk>=0.2.175,<0.3",
+    "cryptography>=46,<52",
     "httpx>=0.28,<1.0",
+    "itsdangerous>=2.2,<3",
     "kanso-runner>=0.1.0,<0.2",
     "loguru>=0.7,<1.0",
     "ops-gate>=0.1.0,<0.2",
     "pydantic>=2.10,<3.0",
+    "pywebpush>=2.5,<3",
     "pyyaml>=6.0,<7.0",
+    "requests>=2.32,<3",
     "sentry-sdk>=2.20,<3.0",
+    "sse-starlette>=3.7,<4",
+    "starlette>=1.10,<2",
     "tenacity>=9,<10",
     "typer>=0.15,<1.0",
+    "uvicorn>=0.55,<1",
 ]
-keywords = ["ai-agents", "claude-code", "codex", "maintainer", "discord", "github", "kanso", "automation"]
+keywords = ["ai-agents", "claude-code", "codex", "maintainer", "a2ui", "pwa", "github", "kanso", "automation"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: No Input/Output (Daemon)",
@@ -46,8 +57,10 @@ dev = [
     "pytest-bdd>=9.0.1,<10.0",
     "pytest-cov>=6.0,<7.0",
     "ruff>=0.8,<1.0",
+    "types-authlib>=1.6,<2",
     "types-cachetools>=5.5,<7",
     "types-pyyaml>=6.0,<7.0",
+    "types-requests>=2.32,<3",
 ]
 
 [build-system]
@@ -67,11 +80,18 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "S"]
 "src/repo_steward/{repos,codex,ops}.py" = ["S603", "S607"]
 # the names of secret environment variables, not secrets
 "src/repo_steward/environment.py" = ["S105"]
+# the console listens on every interface of its container, behind the proxy of its vhost
+"src/repo_steward/console/serve.py" = ["S104"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
 files = ["src", "tests"]
+
+# pywebpush ships no py.typed marker
+[[tool.mypy.overrides]]
+module = ["pywebpush"]
+follow_untyped_imports = true
 
 [tool.pytest.ini_options]
 addopts = "--strict-markers --strict-config -ra"

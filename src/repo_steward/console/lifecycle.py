@@ -1,17 +1,8 @@
 from datetime import datetime
 
+from repo_steward.console.items import DONE, MERGED, OWNER, PULL_OPEN, WAITING, WORKING, PullRequest, Status
 from repo_steward.github import PULL_CLOSED, PULL_MERGED
-from repo_steward.interface.cards import (
-    DONE,
-    MERGED,
-    OWNER,
-    PULL_OPEN,
-    WAITING,
-    WORKING,
-    Comment,
-    PullRequest,
-    Status,
-)
+from repo_steward.state import Note
 from repo_steward.threads import MAINTAINER_LABEL
 
 WORKING_NOTE = "🔧 Working on it"
@@ -42,7 +33,7 @@ def reason_of(summary: str | None) -> str:
     return NO_CHANGE if not summary else summary.strip().split("\n")[0].split(". ")[0][:REASON_LENGTH]
 
 
-def last_note(history: tuple[Comment, ...]) -> str | None:
+def last_note(history: tuple[Note, ...]) -> str | None:
     notes = [said.text for said in history if said.author == MAINTAINER_LABEL and said.text.startswith(MARKS)]
     return notes[-1] if notes else None
 
@@ -77,7 +68,7 @@ def status(
     pending: bool,
     checking: bool,
     paused_until: datetime | None,
-    history: tuple[Comment, ...],
+    history: tuple[Note, ...],
     pulls: tuple[PullRequest, ...],
     issue: bool,
 ) -> Status:

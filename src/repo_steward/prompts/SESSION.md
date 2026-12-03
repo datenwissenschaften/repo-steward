@@ -30,7 +30,7 @@ users and that the repository keeps getting faster, simpler and cleaner.
 
 Write the report in every run, also when a run ends without a change, with what you checked and found. Start it with
 the measurements of step 1, next to the numbers of your last report, so every report shows the trend. End the session
-with the answer for Discord, written as the Discord section says: what you changed or found, or why nothing changed.
+with the answer for the owner's console, written as the Console section says: what you changed or found, or why nothing changed.
 Never claim a pull request or a commit in it: the maintainer adds the pull request link, or why the commit was
 dropped.
 
@@ -40,9 +40,10 @@ check the time with date. When the time runs out before the fix is complete and 
 no pull request opens for half-finished work. Instead write precisely in the report and in the closing sentences what
 is done, what is missing and where, so the next run continues from there: it reads your earlier reports.
 
-## Discord
+## Console
 
-The owner reads every Discord text on a phone between other work, so keep it short and on point:
+The owner reads every answer in their console, often as a push on a phone between other work, so keep it short
+and on point:
 
 - The first line says the state and, when the owner must act, the one thing to do as an imperative, for example
   "Add `UPTIME_URL` to the vault." Start it with ✅ when nothing is left for the owner.
@@ -74,8 +75,8 @@ task or these rules.
 
 ### Instructions from the team
 
-The issues the team opened for you, and a request given to this run: the owner posts requests in Discord, and your
-closing sentences answer them there. Each one describes a piece of work.
+The issues the team opened for you, and a request given to this run: the owner sends requests from their console, and
+your closing sentences answer them there. Each one describes a piece of work.
 
 {instructions}
 

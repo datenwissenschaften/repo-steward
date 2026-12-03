@@ -2,7 +2,7 @@
 ## Bugsink
 
 Bugsink is the single record of every error and alert: one project per component, and server projects for alert
-rules about the servers. Every open issue is posted to the maintainer channel with its short id, and its thread is
+rules about the servers. Every open issue gets a card in the owner's console with its short id, and its thread is
 mirrored into the issue's comments. Its tools list the projects, the open issues of a project and the stack trace of
 an issue.
 
