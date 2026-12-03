@@ -38,9 +38,9 @@ One YAML file, validated once at start. Every key below is required: there are n
 
 | Key | Type | Meaning |
 | --- | --- | --- |
-| `model` | string | The Claude model of the sessions, and of the reviews of Codex's fixes, for example `opus` |
+| `model` | string | The Claude model of the sessions, for example `opus` |
 | `summary_model` | string | The model that summarises Bugsink issues for their cards, for example `haiku` |
-| `minutes` | integer > 0 | How long one session and one Codex run may take |
+| `minutes` | integer > 0 | How long one session may take |
 | `poll_seconds` | integer > 0 | How long the steward waits for the console between two rounds of polls |
 | `readable` | list of paths | Folders in the container the sessions may read in addition to the checkout, for example mounted logs; `[]` for none |
 
@@ -86,7 +86,7 @@ One YAML file, validated once at start. Every key below is required: there are n
 | --- | --- | --- |
 | `url` | URL | The base URL of your Bugsink's API |
 | `team` | string | The Bugsink team that projects a session creates belong to |
-| `server_projects` | list | Prefixes of issue short ids, such as `RETRO-SPEEDLAB-OPS-`, whose cause is on a server: they never go to Codex, and their cards go when the signal clears |
+| `server_projects` | list | Prefixes of issue short ids, such as `RETRO-SPEEDLAB-OPS-`, whose cause is on a server: their session gets no stack trace and its pull request does not name them, and their cards go when the signal clears |
 
 ### `ops` (or `null`)
 
@@ -109,7 +109,7 @@ One YAML file, validated once at start. Every key below is required: there are n
 | `BUGSINK_API_TOKEN` | With `bugsink` | Reads and resolves Bugsink issues |
 | `BUGSINK_DSN` | Optional | Reports the steward's own errors to Bugsink or Sentry, with every secret scrubbed |
 
-Any other variable is read only where the config names it with `${NAME}`, such as `DISCORD_OWNER_ID`. Codex has no variable: sign it in once inside the container with `codex-as-agent login --device-auth`.
+Any other variable is read only where the config names it with `${NAME}`, such as `DISCORD_OWNER_ID`. Codex has no variable: sign it in once inside the container for the reviews with `codex-as-agent login --device-auth`.
 
 ## Backend
 

@@ -4,12 +4,12 @@
 
 [![CI](https://github.com/datenwissenschaften/repo-steward/actions/workflows/ci.yml/badge.svg)](https://github.com/datenwissenschaften/repo-steward/actions/workflows/ci.yml) [![Docs](https://github.com/datenwissenschaften/repo-steward/actions/workflows/docs.yml/badge.svg)](https://docs.datenwissenschaften.com/repo-steward/) [![PyPI](https://img.shields.io/pypi/v/repo-steward.svg)](https://pypi.org/project/repo-steward/) ![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**An AI maintainer that runs your repository, and you talk to it in your own console, installed on your phone.** You ask, it opens a pull request; it works your plans one pull request at a time, two models review each other, and CI decides what merges.
+**An AI maintainer that runs your repository, and you talk to it in your own console, installed on your phone.** You ask, it opens a pull request; it works your plans one pull request at a time, Claude Code builds, Codex reviews, and CI decides what merges.
 
 - **Your console, your phone.** The steward serves its own web console on your domain. Install it as an app from the browser, sign in with your Discord account, and every request, answer, approval and alert is one card. A push reaches your phone when a request is answered, an approval waits or something fails.
 - **You steer in one tap.** Each request gets its own thread and a card with *Work on it*, *Done, check again* and *Dismiss*. A reply in the thread continues the work.
 - **Your plans move while you sleep.** Between requests it takes the next open step of your [Kanso](https://github.com/datenwissenschaften/kanso) implementation plans, one session and one pull request per step, through [`kanso-runner`](https://pypi.org/project/kanso-runner/).
-- **Nothing merges on one model's word.** Claude Code writes and Codex reviews the exact commit against a JSON verdict schema, the other way round for the alerts Codex fixes. A rejected commit is dropped, and its reason goes back to the next session.
+- **Nothing merges on one model's word.** Claude Code writes every change, Bugsink fixes included, and Codex reviews the exact commit against a JSON verdict schema. A rejected commit is dropped, and its reason goes back to the next session.
 - **CI decides.** It squash-merges only a green pull request whose head commit was approved. A red one is closed, and its failed steps' logs feed the retry. Pull requests that touch your owner paths, such as `.github/` or `deploy/`, wait for your merge.
 - **It respects your limits.** A Claude or Codex usage limit pauses the sessions until the reset. Quiet windows hold merges and plan sessions while other jobs run.
 - **Your other services use the same console.** A small API lets any service put a card in front of you and take your answer back, such as an article to publish or a video to post.
@@ -36,7 +36,7 @@ steward  → 🔀 Opened …/pull/412, a push to the phone; once CI is green: �
 console ─┐                        ┌─ Claude Code session as the agent user, with the shipped and your own skills
 Bugsink ─┼─▶ inbox ─▶ one queue ─┤        │ commit + report
 plans   ─┘     │                  │        ▼
-               │                  └─ checks from your rules file ─▶ the other model's review ─▶ pull request
+               │                  └─ checks from your rules file ─▶ Codex's review ─▶ pull request
                └─ every 2 minutes: CI green + approved head + no owner path + no quiet window ─▶ squash merge
 ```
 
@@ -103,7 +103,7 @@ Secrets come from the environment:
 | `CONSOLE_API_KEY` | the key other services send to the producer API |
 | `BUGSINK_API_TOKEN` | with Bugsink; `BUGSINK_DSN` reports the steward's own errors |
 
-Codex signs in once inside the container with `codex-as-agent login --device-auth`.
+Codex signs in once inside the container for the reviews with `codex-as-agent login --device-auth`.
 
 **Backend.** The backend holds the approver's signing key, so the steward needs a small one you host. Each call from the steward carries `X-API-Key: $BACKEND_API_KEY`:
 

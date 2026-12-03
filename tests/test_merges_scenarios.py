@@ -8,6 +8,7 @@ from pytest_bdd import given, scenarios, then, when
 from repo_steward.console.lifecycle import MERGED_NOTE
 from repo_steward.inbox import Inbox
 from repo_steward.merges import OWNER_MERGE_NOTE, Merges
+from repo_steward.reviews import APPROVED
 from tests.test_inbox import PULL_REQUEST, notes
 from tests.test_merges import GREEN, HEAD, PULL, RED, FakeGithub, checked, held, watcher
 
@@ -39,6 +40,11 @@ def failed(desk: Desk) -> None:
 @given("the review approved an older commit")
 def older(desk: Desk) -> None:
     desk["github"].pull = {**PULL, "head": {**HEAD, "sha": "def456"}}
+
+
+@given("the pull request names an approval by Claude instead of Codex")
+def claude_approved(desk: Desk) -> None:
+    desk["github"].pull = {**PULL, "body": f"Fixed.\n\n{APPROVED.format(reviewer='Claude', commit='abc123')}: right."}
 
 
 @given("the pull request changes .github/workflows/ci.yml")

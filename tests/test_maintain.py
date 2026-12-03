@@ -5,7 +5,7 @@ import httpx
 import pytest
 from ops_gate.table import load_table
 
-from repo_steward import approvals, maintain, ops, runs
+from repo_steward import approvals, codex, maintain, ops, runs
 from repo_steward.backend import Backend
 from repo_steward.enablings import Enablings
 from repo_steward.proposals import Proposal, Proposals
@@ -49,8 +49,8 @@ def proposal(
     monkeypatch.setattr(maintain, "agent_git", head)
     monkeypatch.setattr(maintain, "discard", discard)
     monkeypatch.setattr(maintain, "proposed", proposed)
-    author = maintain.Author(maintain.CLAUDE_FOOTER, review)
-    return maintain.propose(SUITE, "token", "maintainer/x", Path("r.md"), "", {}, author), bodies
+    monkeypatch.setattr(codex, "review", review)
+    return maintain.propose(SUITE, "token", "maintainer/x", Path("r.md"), "", {}), bodies
 
 
 def test_a_commit_its_reviewer_approves_becomes_a_pull_request_that_names_the_approval(

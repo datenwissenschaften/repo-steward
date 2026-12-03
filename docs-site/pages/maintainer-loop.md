@@ -9,7 +9,7 @@ flowchart LR
     queue[One queue] --> session[Session as the agent user]
     plans[Next open plan step] -- when the queue is empty --> session
     session --> checks[Checks from the rules file]
-    checks --> review[The other model's review]
+    checks --> review[Codex's review]
     review --> pull[Pull request]
     pull --> gate{Merge gate, every 2 minutes}
     gate -- green, approved, no owner path, no quiet window --> merged[Squash merge]
@@ -34,13 +34,13 @@ A session is one Claude Code run in the agent's checkout, on a fresh branch name
 
 Sessions run as the `agent` user through the [`deploy/sandbox`](https://github.com/datenwissenschaften/repo-steward/tree/main/deploy/sandbox) wrappers. The agent clones only the steward's bare mirror, never sees the GitHub token, and cannot push: the steward pushes the reviewed commit itself.
 
-## Checks, then the other model
+## Checks, then Codex
 
 When the session ends with a commit, the steward checks it before anyone opens a pull request:
 
 1. **A report.** A session without a report is dropped: the report becomes the pull request's description.
 2. **The checks again.** Every command of the `## Checks` section of your rules file on `main` runs again, exactly as listed, as the `agent` user. One failure drops the commit.
-3. **The other model's review.** Codex reviews Claude's commit, read-only, against a JSON verdict schema. For a Bugsink alert, Codex writes the fix and Claude reviews it. A rejected commit is dropped, and its reason goes back to the next session.
+3. **Codex's review.** Codex reviews Claude's commit, read-only, against a JSON verdict schema. Every commit is Claude's, a Bugsink fix included, and every review is Codex's. A rejected commit is dropped, and its reason goes back to the next session.
 
 An approved commit is pushed, and the pull request opens with the approval of that exact commit in its body. The card shows *🔀 Opened* and your phone gets a push. A dropped commit is retried once with its reason; a second failure in a row asks you on the card with *🧑 Needs the owner*.
 
@@ -78,9 +78,9 @@ With `plans.hold_url` set, the steward asks your backend before each plan sessio
 
 ## Bugsink alerts
 
-With a `bugsink` section, every open issue in your [Bugsink](https://www.bugsink.com) projects becomes a card with a short summary. Codex writes the fix with the stack trace of the newest event, and Claude reviews it. The card stays until Bugsink resolves the issue: an issue of a project in `bugsink.server_projects` when its signal clears, any other once a merged pull request names it. An issue that comes back shows *♻️ Regressed*.
+With a `bugsink` section, every open issue in your [Bugsink](https://www.bugsink.com) projects becomes a card with a short summary. A Claude session with the Bugsink tools fixes it, its request names the issue and holds the stack trace of the newest event, and Codex reviews the commit. The pull request names the issue. The card stays until Bugsink resolves the issue: an issue of a project in `bugsink.server_projects` when its signal clears, any other once a merged pull request names it. An issue that comes back shows *♻️ Regressed*.
 
-Issues of server projects never go to Codex: their cause is on a server, such as a full disk or a stopped service, so a Claude session with the ops tools takes them.
+Issues of server projects get no stack trace and are not named in a pull request: their cause is on a server, such as a full disk or a stopped service, so the session repairs them with the ops tools.
 
 ## Server repairs through ops-gate
 

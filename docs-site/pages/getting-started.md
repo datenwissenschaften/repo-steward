@@ -102,7 +102,7 @@ docker run --detach --name steward \
   repo-steward
 ```
 
-Point the reverse proxy for the console's domain at port 8000. Then sign Codex in once for the reviews and the alert fixes, with device code login enabled in your ChatGPT security settings:
+Point the reverse proxy for the console's domain at port 8000. Then sign Codex in once for the reviews, with device code login enabled in your ChatGPT security settings:
 
 ```bash
 docker exec -it steward codex-as-agent login --device-auth

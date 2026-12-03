@@ -4,14 +4,22 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-04
+
 ### Added
 
 - A documentation site at [docs.datenwissenschaften.com/repo-steward](https://docs.datenwissenschaften.com/repo-steward/): getting started, the maintainer loop, the console, the producer API, every configuration key and the RetroSpeedLab case study.
 
 ### Changed
 
+- Claude builds, Codex reviews: a Bugsink alert is fixed in a Claude Code session with the Bugsink tools, its request names the issue and holds the stack trace of its newest event, and Codex reviews the commit like every other. The pull request still names the issue.
+- The merge gate counts only Codex's approval of the head commit.
 - The package and its Claude Code plugin name Dr. Franke Datenwissenschaften OÜ as their author, the holder the license names.
 - The security policy supports the 0.2.x line.
+
+### Removed
+
+- Codex as a builder: the Codex coding session and Claude's review of Codex's commits.
 
 ## [0.2.0] - 2026-12-03
 
@@ -56,6 +64,7 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 - RetroSpeedLab's configuration and product brief as the worked example.
 - CI with ruff, mypy, pytest and gitleaks, and PyPI trusted publishing on GitHub releases.
 
-[Unreleased]: https://github.com/datenwissenschaften/repo-steward/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/datenwissenschaften/repo-steward/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/datenwissenschaften/repo-steward/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/datenwissenschaften/repo-steward/releases/tag/v0.1.0
