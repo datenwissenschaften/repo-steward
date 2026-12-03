@@ -57,7 +57,7 @@ console:
       key_env: CONSOLE_API_KEY
     - kind: report
       label: Running A/B tests
-      url: https://api.retrospeedlab.com/engagement/ab-tests
+      url: https://api.retrospeedlab.com/lakehouse/ab-tests
       key_env: CONSOLE_API_KEY
     - kind: form
       label: New A/B test
