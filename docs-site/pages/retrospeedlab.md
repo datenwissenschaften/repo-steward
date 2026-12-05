@@ -12,7 +12,7 @@ One owner, one repository, and a platform with many moving parts: a TAS search o
 | --- | --- |
 | The owner's requests from the phone | The console at `steward.retrospeedlab.com`, in RetroSpeedLab's brass-on-ink theme |
 | A red CI on `main` | Reproduced with the suite's checks and fixed, in the code, the tests or the workflow |
-| Errors in the search, the stream, the website and the lakehouse | Bugsink alerts become cards; Claude writes the fix, Codex reviews it |
+| Errors in the search, the stream, the website and the lakehouse | Bugsink alerts become cards; Claude writes the fix, CI decides |
 | Disk, containers and services on the servers | Bugsink's server projects go to a Claude session with the ops verbs; destructive steps wait for the owner's signed approval |
 | The suite's implementation plans | One step per session and per pull request, while nothing else waits |
 | The most important open work | `repo-steward run` every three hours, guided by the product brief |
@@ -33,8 +33,8 @@ The real configuration is the worked example in the repository: [`steward.yaml`]
 - `repo-steward inbox` runs as a long-lived container next to the rest of the platform, and `repo-steward run` from a cron every three hours.
 - The suite's backend implements the [backend calls](reference.md#backend) in `src/retrospeedlab/backend/maintainer`: it records the proposals, signs the owner in with Discord on its own decision page and signs approved steps with [ops-gate](https://github.com/datenwissenschaften/ops-gate).
 - Every secret comes from the vault into the container's environment; the config names private ids only as `${NAME}`.
-- Claude Code writes, Codex reviews, and the suite's CI decides. The steward's merges are squash commits with the session's report as the message, so the suite's history explains every change.
+- Claude Code writes, and the suite's CI decides. The steward's merges are squash commits with the session's report as the message, so the suite's history explains every change.
 
 ## See it live
 
-The suite's [pull requests](https://github.com/datenwissenschaften/retro-speedlab-suite/pulls) from `maintainer/` branches are the steward's work, each with its report and the reviewer's approval of its head commit. The runs it keeps going are live on [retrospeedlab.com](https://www.retrospeedlab.com).
+The suite's [pull requests](https://github.com/datenwissenschaften/retro-speedlab-suite/pulls) from `maintainer/` branches are the steward's work, each with its session's report. The runs it keeps going are live on [retrospeedlab.com](https://www.retrospeedlab.com).

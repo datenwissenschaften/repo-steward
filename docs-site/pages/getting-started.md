@@ -7,11 +7,11 @@ This guide takes one repository from no maintainer to the first merged pull requ
 - **A repository with a rules file.** Usually `AGENTS.md`. Its `## Checks` section lists every command a commit must pass, each in backticks: the steward reads them from `main` and runs them again after every session.
 - **A product brief.** A Markdown file in the repository that says what the product is, which signals show it works, and what matters most. RetroSpeedLab's [`brief.md`](https://github.com/datenwissenschaften/repo-steward/blob/main/examples/retrospeedlab/brief.md) is a worked example.
 - **A server with Docker** and a reverse proxy that terminates TLS on the console's domain, such as `steward.retrospeedlab.com`.
-- **Accounts:** a GitHub token for the repository, a Claude subscription for Claude Code, a ChatGPT account for Codex, and a Discord account to sign in with.
+- **Accounts:** a GitHub token for the repository, a Claude subscription for Claude Code, and a Discord account to sign in with.
 
 ## 1. Build the image
 
-The image holds two users: `maintainer` runs the steward, `agent` runs every session, check and review, so the agent never sees the steward's tokens. Pass the system packages your repository's checks need, or an empty string:
+The image holds two users: `maintainer` runs the steward, `agent` runs every session and check, so the agent never sees the steward's tokens. Pass the system packages your repository's checks need, or an empty string:
 
 ```bash
 git clone https://github.com/datenwissenschaften/repo-steward
@@ -104,11 +104,7 @@ docker run --detach --name steward \
   repo-steward
 ```
 
-Point the reverse proxy for the console's domain at port 8000. Then sign Codex in once for the reviews, with device code login enabled in your ChatGPT security settings:
-
-```bash
-docker exec -it steward codex-as-agent login --device-auth
-```
+Point the reverse proxy for the console's domain at port 8000.
 
 The log ends its first round with `Every poll step was answered`.
 
@@ -118,7 +114,7 @@ The log ends its first round with `Every poll step was answered`.
 2. Install the console as an app from the browser menu, and press *Notify me* to get pushes. On an iPhone, pushes need the app on the home screen.
 3. Write a request, for example *The HUD clock is too small on the stream*, and send it.
 
-A card appears with *🔧 Working on it*. When the session ends, the steward runs your checks again, Codex reviews the commit, and the card shows *🔀 Opened* with the pull request. Once its CI is green, the steward squash-merges it and the card shows *🔀 Merged*. [The maintainer loop](maintainer-loop.md) explains each step.
+A card appears with *🔧 Working on it*. When the session ends, the steward runs your checks again, and the card shows *🔀 Opened* with the pull request. Once its CI is green, the steward squash-merges it and the card shows *🔀 Merged*. [The maintainer loop](maintainer-loop.md) explains each step.
 
 ## Scheduled and one-off sessions
 

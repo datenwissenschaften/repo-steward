@@ -9,7 +9,6 @@ import httpx
 from claude_agent_sdk import McpServerConfig
 from loguru import logger
 
-from repo_steward import codex
 from repo_steward.agent import SKILLS, install_skills, options, work
 from repo_steward.backend import Backend
 from repo_steward.bugsink import ALLOWED_TOOLS, SERVER_NAME, Bugsink, bugsink_server
@@ -49,7 +48,6 @@ from repo_steward.repos import (
     sync,
     title,
 )
-from repo_steward.reviews import APPROVED
 from repo_steward.runs import publish_run
 
 STAMP = "%Y-%m-%dT%H%M"
@@ -133,16 +131,12 @@ def dropped(repo: Repo, reason: str) -> str:
     return f"No pull request for {repo.name}: {reason}, so its commit was dropped."
 
 
-def reviewed(repo: Repo, token: str, branch: str, body: str) -> tuple[str | None, str]:
+def opened(repo: Repo, token: str, branch: str, body: str) -> tuple[str | None, str]:
     commit = agent_git(repo, "rev-parse", branch).strip()
-    verdict = codex.review(repo, commit, body)
-    if not verdict.approved:
-        return None, dropped(repo, f"{verdict.reviewer} rejected `{commit[:7]}`: {verdict.reason}")
-    approval = f"{APPROVED.format(reviewer=verdict.reviewer, commit=commit)}: {verdict.reason}"
-    url = proposed(repo, token, branch, commit, f"{body}\n\n{approval}{CLAUDE_FOOTER}")
+    url = proposed(repo, token, branch, commit, f"{body}{CLAUDE_FOOTER}")
     if url is None:
         return None, dropped(repo, f"the pull request for the pushed branch {branch} did not open; open it by hand")
-    return url, f"{repo.name}: {approval}"
+    return url, f"{repo.name}: pull request {url}, merged once CI passes"
 
 
 def propose(repo: Repo, token: str, branch: str, report: Path, fixes: str, environment: dict[str, str]) -> Proposed:
@@ -154,7 +148,7 @@ def propose(repo: Repo, token: str, branch: str, report: Path, fixes: str, envir
         elif (check := failing_check(repo, environment)) is not None:
             found.dropped.append(dropped(repo, f"`{check}` failed in the final checks"))
         else:
-            found.add(*reviewed(repo, token, branch, body + fixes))
+            found.add(*opened(repo, token, branch, body + fixes))
     discard(repo, branch)
     return found
 
@@ -196,7 +190,6 @@ def bugsink_of(config: Config) -> Bugsink | None:
 
 
 def session(config: Config, stamp: str, message: str | None, where: Where, issue: str | None) -> Outcome:
-    codex.require_agent_sign_in()
     token = secret(GITHUB_TOKEN)
     bugsink = bugsink_of(config)
     branch = f"{config.repository.branch_prefix}{stamp}"

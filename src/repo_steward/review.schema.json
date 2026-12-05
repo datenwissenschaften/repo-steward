@@ -1,9 +1,0 @@
-{
-  "type": "object",
-  "properties": {
-    "verdict": {"type": "string", "enum": ["APPROVE", "REJECT"]},
-    "reason": {"type": "string"}
-  },
-  "required": ["verdict", "reason"],
-  "additionalProperties": false
-}

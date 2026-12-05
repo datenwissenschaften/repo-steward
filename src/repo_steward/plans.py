@@ -5,7 +5,7 @@ from concurrent.futures import Future
 from datetime import UTC, datetime, timedelta
 
 import httpx
-from kanso_runner.plans import PLAN_PATH, Progress, chosen, request
+from kanso_runner.plans import PLAN_PATH, Progress, chosen, open_steps, request
 from loguru import logger
 
 from repo_steward.config import QuietWindows, Repository
@@ -28,9 +28,10 @@ from repo_steward.inbox import Inbox
 from repo_steward.limits import UsageLimit
 from repo_steward.merges import WORK_AGAIN, failures
 from repo_steward.sessions import RUN_FAILED, Sessions
-from repo_steward.state import PlanWork, new_id
+from repo_steward.state import Stop, new_id, stamp
 
 CHECK_EVERY = timedelta(minutes=5)
+RETRY_AFTER = timedelta(hours=24)
 FAILURES_ALLOWED = 2
 READ_FAILURES = (subprocess.CalledProcessError, BlockingIOError, httpx.HTTPError)
 HOLD_TIMEOUT_SECONDS = 10.0
@@ -50,16 +51,11 @@ The step, from {path}:
 {step}"""
 
 
-def steered(work: PlanWork, said: str, exists: Callable[[str], bool]) -> str | None:
-    if said in (PAUSE, RESUME):
-        work.paused = said == PAUSE
-        return PAUSED if work.paused else RESUMED
-    found = WORK_ON.match(said)
-    if found is None or not exists(PLAN_PATH.format(name=found["name"])):
-        return None
-    work.first = found["name"]
-    work.stopped = [name for name in work.stopped if name != work.first]
-    return FIRST.format(name=work.first)
+# a pause lasts while the plan has an open step, and a day at most
+def lifted(stop: Stop, texts: dict[str, str], now: datetime) -> bool:
+    if stop.name not in texts or not open_steps(texts[stop.name]):
+        return True
+    return now >= datetime.fromisoformat(stop.since) + RETRY_AFTER
 
 
 class PlanRecord:
@@ -67,13 +63,30 @@ class PlanRecord:
         self.inbox = inbox
         self.work = inbox.state.plans
 
-    def forget(self, texts: dict[str, str]) -> None:
+    def steer(self, said: str, exists: Callable[[str], bool]) -> str | None:
+        if said in (PAUSE, RESUME):
+            self.work.paused = said == PAUSE
+            return PAUSED if self.work.paused else RESUMED
+        found = WORK_ON.match(said)
+        if found is None or not exists(PLAN_PATH.format(name=found["name"])):
+            return None
+        self.work.first = found["name"]
+        self.lift([stop for stop in self.work.stopped if stop.name == self.work.first])
+        return FIRST.format(name=self.work.first)
+
+    def lift(self, stops: list[Stop]) -> None:
+        for stop in stops:
+            self.work.stopped.remove(stop)
+            self.inbox.threads.remove(stop.thread)
+            logger.info(f"Plan {stop.name} is no longer paused")
+
+    def forget(self, texts: dict[str, str], now: datetime) -> None:
         if self.work.plan is not None and self.work.plan not in texts:
             self.inbox.notice(FINISHED.format(name=self.work.plan))
             self.work.plan, self.work.step, self.work.failures, self.work.note = None, None, 0, None
         if self.work.first not in texts:
             self.work.first = None
-        self.work.stopped = [name for name in self.work.stopped if name in texts]
+        self.lift([stop for stop in self.work.stopped if lifted(stop, texts, now)])
         self.save()
 
     def begin(self, name: str, step: str) -> str:
@@ -101,8 +114,9 @@ class PlanRecord:
         if self.work.failures >= FAILURES_ALLOWED and self.work.plan is not None:
             name = self.work.plan
             text = STOPPED.format(name=name, path=PLAN_PATH.format(name=name), step=self.work.step, reason=reason)
-            self.inbox.threads.open(new_id(), text, False, True)
-            self.work.stopped.append(name)
+            thread = new_id()
+            self.inbox.threads.open(thread, text, False, True)
+            self.work.stopped.append(Stop(name, thread, stamp()))
             self.work.failures = 0
         self.save()
 
@@ -148,7 +162,7 @@ class Plans:
         return self.running is not None and not self.running.done()
 
     def command(self, text: str) -> str | None:
-        return steered(self.work, text.strip().lower(), self.exists)
+        return self.record.steer(text.strip().lower(), self.exists)
 
     def exists(self, path: str) -> bool:
         return file_at(self.token, self.repository, path, MAIN) is not None
@@ -170,8 +184,9 @@ class Plans:
         except READ_FAILURES as error:
             logger.warning(f"The plans were not read: {error!r}")
             return
-        self.record.forget(texts)
-        if (found := chosen(texts, Progress(self.work.first, self.work.plan, self.work.stopped))) is not None:
+        self.record.forget(texts, now)
+        stopped = [stop.name for stop in self.work.stopped]
+        if (found := chosen(texts, Progress(self.work.first, self.work.plan, stopped))) is not None:
             self.running = self.sessions.executor.submit(self.start, self.record.begin(*found))
 
     def idle(self, now: datetime) -> bool:

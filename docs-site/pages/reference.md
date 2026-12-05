@@ -132,8 +132,8 @@ console:
 | Variable | Needed | Purpose |
 | --- | --- | --- |
 | `REPO_STEWARD_CONFIG` | Unless `--config` is given | The path of the config file |
-| `GITHUB_TOKEN` | Always | Pushes the reviewed branches, opens, merges and closes pull requests, reads issues and CI runs |
-| `CLAUDE_CODE_OAUTH_TOKEN` | Always | Claude Code's sessions and reviews, passed through to the `agent` user |
+| `GITHUB_TOKEN` | Always | Pushes the checked branches, opens, merges and closes pull requests, reads issues and CI runs |
+| `CLAUDE_CODE_OAUTH_TOKEN` | Always | Claude Code's sessions, passed through to the `agent` user |
 | `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | `inbox` | The Discord OAuth2 application, with the redirect `{console.url}/auth/discord`; no bot |
 | `CONSOLE_SESSION_SECRET` | `inbox` | Signs the session and sign-in cookies |
 | `VAPID_PRIVATE_KEY` | `inbox` | Web Push: the raw P-256 private key in base64url, as `npx web-push generate-vapid-keys` prints it |
@@ -142,7 +142,7 @@ console:
 | `BUGSINK_API_TOKEN` | With `bugsink` | Reads and resolves Bugsink issues |
 | `BUGSINK_DSN` | Optional | Reports the steward's own errors to Bugsink or Sentry, with every secret scrubbed |
 
-Any other variable is read only where the config names it with `${NAME}`, such as `DISCORD_OWNER_ID`. Codex has no variable: sign it in once inside the container for the reviews with `codex-as-agent login --device-auth`.
+Any other variable is read only where the config names it with `${NAME}`, such as `DISCORD_OWNER_ID`.
 
 ## Backend
 

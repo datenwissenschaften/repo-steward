@@ -8,9 +8,8 @@ from pytest_bdd import given, scenarios, then, when
 from repo_steward.console.lifecycle import MERGED_NOTE
 from repo_steward.inbox import Inbox
 from repo_steward.merges import OWNER_MERGE_NOTE, Merges
-from repo_steward.reviews import APPROVED
 from tests.test_inbox import PULL_REQUEST, notes
-from tests.test_merges import GREEN, HEAD, PULL, RED, FakeGithub, checked, held, watcher
+from tests.test_merges import GREEN, PULL, RED, FakeGithub, checked, held, watcher
 
 scenarios("merges.feature")
 
@@ -37,14 +36,14 @@ def failed(desk: Desk) -> None:
     desk["github"].runs = [RED]
 
 
-@given("the review approved an older commit")
-def older(desk: Desk) -> None:
-    desk["github"].pull = {**PULL, "head": {**HEAD, "sha": "def456"}}
+@given("CI still runs")
+def running(desk: Desk) -> None:
+    desk["github"].runs = [{**GREEN, "conclusion": None}]
 
 
-@given("the pull request names an approval by Claude instead of Codex")
-def claude_approved(desk: Desk) -> None:
-    desk["github"].pull = {**PULL, "body": f"Fixed.\n\n{APPROVED.format(reviewer='Claude', commit='abc123')}: right."}
+@given("the pull request's description names no review")
+def no_review(desk: Desk) -> None:
+    desk["github"].pull = {**PULL, "body": None}
 
 
 @given("the pull request changes .github/workflows/ci.yml")

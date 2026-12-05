@@ -27,7 +27,7 @@ CLAUDE_AS_AGENT = Path("/usr/local/bin/claude-as-agent")
 SECONDS_PER_MINUTE = 60
 TOOL_INPUT_SHOWN = 200
 MESSAGE_BUFFER_BYTES = 16 * 1024 * 1024
-# the agent user and the read-only review are the boundary; string patterns on Bash or Read only look safe
+# the agent user and CI before every merge are the boundary; string patterns on Bash or Read only look safe
 DENIED = [
     "Edit(**/.claude/**)",
     "Edit(~/.claude/**)",

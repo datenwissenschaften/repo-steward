@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import secrets
 import tempfile
 from collections.abc import Callable
@@ -8,10 +9,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from loguru import logger
+
 ID_BYTES = 4
 OWNER_REQUEST = "owner"
 ALERT = "alert"
 VERIFY = "verify"
+# repo-steward 0.4 kept only the names of paused plans; their threads opened with the plan's name
+OLD_STOP = re.compile(r"^⏸️ (?:The )?(?P<name>[\w-]+)(?: plan)? paused: a step failed twice")
 
 
 @dataclass(slots=True, frozen=True)
@@ -37,6 +42,13 @@ class Thread:
     notes: list[Note]
 
 
+@dataclass(slots=True, frozen=True)
+class Stop:
+    name: str
+    thread: str
+    since: str
+
+
 @dataclass(slots=True)
 class PlanWork:
     paused: bool
@@ -46,7 +58,7 @@ class PlanWork:
     pull: str | None
     note: str | None
     failures: int
-    stopped: list[str]
+    stopped: list[Stop]
 
 
 @dataclass(slots=True)
@@ -89,11 +101,26 @@ def thread_of(document: Any) -> Thread:
     return Thread(alert=document["alert"], text=document["text"], opened=document["opened"], notes=notes)
 
 
+# one-time migration of the 0.4 shape: its newest paused thread of the plan, paused since the load
+def old_stop(name: str, threads: dict[str, Thread]) -> Stop | None:
+    found = [thread for thread, kept in threads.items() if (old := OLD_STOP.match(kept.text)) and old["name"] == name]
+    if not found:
+        logger.info(f"The paused plan {name} has no thread any more, so it is no longer paused")
+        return None
+    return Stop(name, found[-1], stamp())
+
+
+def plans_of(document: Any, threads: dict[str, Thread]) -> PlanWork:
+    stops = [Stop(**kept) if isinstance(kept, dict) else old_stop(kept, threads) for kept in document["stopped"]]
+    return PlanWork(**{**document, "stopped": [stop for stop in stops if stop is not None]})
+
+
 def state_of(document: Any) -> State:
+    threads = {thread: thread_of(kept) for thread, kept in document["threads"].items()}
     return State(
         pending=[Request(**request) for request in document["pending"]],
-        threads={thread: thread_of(kept) for thread, kept in document["threads"].items()},
-        plans=PlanWork(**document["plans"]),
+        threads=threads,
+        plans=plans_of(document["plans"], threads),
         notices=[Note(**notice) for notice in document["notices"]],
     )
 
