@@ -1,4 +1,4 @@
-# The steward's image: two users, so every agent session, check and review runs as `agent` and never sees the
+# The steward's image: two users, so every agent session and check runs as `agent` and never sees the
 # steward's tokens. Build it from this repository with the packages your repository's checks need, for example:
 #   docker build --file deploy/Dockerfile --build-arg PRODUCT_PACKAGES="ffmpeg openjdk-21-jre-headless" .
 FROM node:22.23.5-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS node
@@ -27,8 +27,7 @@ COPY --from=ghcr.io/gitleaks/gitleaks:v8.30.1 /usr/bin/gitleaks /usr/local/bin/
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
-    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
-    && npm install --global --no-fund --no-audit @openai/codex@0.172.0
+    && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 WORKDIR /app
 COPY . /src
 COPY --from=console /build/src/repo_steward/console/static /src/src/repo_steward/console/static
@@ -36,7 +35,7 @@ RUN uv venv /app/.venv \
     && uv pip install --python /app/.venv /src \
     && install --mode=0440 /src/deploy/sandbox/sudoers /etc/sudoers.d/steward \
     && visudo --check --file=/etc/sudoers.d/steward \
-    && install --mode=0755 /src/deploy/sandbox/claude-as-agent /src/deploy/sandbox/codex-as-agent /usr/local/bin/ \
+    && install --mode=0755 /src/deploy/sandbox/claude-as-agent /usr/local/bin/ \
     && rm -rf /src
 ENV UV_CACHE_DIR=/workspace/agent/cache/uv UV_LOCK_TIMEOUT=3000 npm_config_cache=/workspace/agent/cache/npm \
     PATH="/app/.venv/bin:${PATH}"

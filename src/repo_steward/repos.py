@@ -108,7 +108,7 @@ def title(repo: Repo, branch: str) -> str:
 
 def push(repo: Repo, token: str, branch: str, commit: str) -> None:
     if mirror_git(repo, "rev-parse", branch).strip() != commit:
-        raise RuntimeError(f"{repo.name}: {branch} is not the reviewed commit {commit}")
+        raise RuntimeError(f"{repo.name}: {branch} is not the checked commit {commit}")
     github_git(token, "-C", str(repo.mirror), "push", "--quiet", "origin", f"{commit}:refs/heads/{branch}")
 
 

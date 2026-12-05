@@ -12,20 +12,18 @@ from repo_steward.enablings import NEEDS_ENABLE
 from repo_steward.inbox import Inbox
 from repo_steward.merges import OWNER_MERGE_NOTE, Merges
 from repo_steward.proposals import ENABLE, Proposals
-from repo_steward.reviews import APPROVED
 from tests.conftest import TABLE, example
 from tests.test_inbox import PULL_REQUEST, inbox, notes
 
 REPOSITORY = "RetroSpeedLab/retro-speedlab-core"
 HEAD = {"sha": "abc123", "ref": "maintainer/2026-11-24T1500"}
-APPROVAL = APPROVED.format(reviewer="Codex", commit="abc123")
 MERGED_COMMIT = "0123456789abcdef0123456789abcdef01234567"
 PULL = {
     "number": 7,
     "html_url": PULL_REQUEST,
     "base": {"sha": "fed987"},
     "head": HEAD,
-    "body": f"Fixed.\n\n{APPROVAL}: the fix is right.",
+    "body": "Fixed.",
 }
 VACUUM = "vacuum-journal (`/usr/bin/journalctl --vacuum-size={size}`)"
 RED = {"name": "CI", "conclusion": "failure", "html_url": "https://github.com/x/runs/1"}
@@ -161,19 +159,6 @@ def test_a_merge_that_changes_the_ops_table_asks_the_owner_to_enable_it(
     assert proposal.words == (ENABLE, MERGED_COMMIT[:16], hashlib.sha256(after.encode()).hexdigest())
 
 
-def test_a_green_pull_request_without_the_codex_approval_of_its_head_is_not_merged(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    github = FakeGithub(monkeypatch, [GREEN])
-    _, watch = watcher(tmp_path, held(datetime.now(UTC) - timedelta(hours=2)))
-    github.pull = {**PULL, "head": {**HEAD, "sha": "def456"}}
-    checked(watch)
-    github.pull = {**PULL, "body": None}
-    checked(watch)
-
-    assert github.merged == []
-
-
 @pytest.mark.parametrize(
     "path",
     [
@@ -185,7 +170,7 @@ def test_a_green_pull_request_without_the_codex_approval_of_its_head_is_not_merg
         ".claude/settings.json",
     ],
 )
-def test_a_green_approved_pull_request_touching_the_owners_files_waits_for_the_owner(
+def test_a_green_pull_request_touching_the_owners_files_waits_for_the_owner(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, path: str
 ) -> None:
     github = FakeGithub(monkeypatch, [GREEN])

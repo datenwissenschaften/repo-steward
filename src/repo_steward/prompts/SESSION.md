@@ -21,9 +21,8 @@ users and that the repository keeps getting faster, simpler and cleaner.
 5. Run the checks of the code you touched until they pass, then commit on the current branch with a conventional
    commit message. The repository is already on the branch of this run. After the session the maintainer runs every
    check again exactly as listed, in the repository's own environment, and drops the commit when one fails, so never
-   get around a check with another environment or tools. Then a second model reviews the commit and your report
-   independently; a commit it rejects is dropped and comes back to you with its reason, so make the report state the
-   problem, the evidence and how the tests cover the change.
+   get around a check with another environment or tools. A commit that passes becomes a pull request that merges once
+   CI passes; a red one comes back to you with its failure log.
 6. Write the report to {report}. It becomes the description of the pull request and the message of its merge into
    main: what was wrong, the evidence, what changed, how it was checked, and what a person should watch after the
    deploy. When the change answers an instruction from an issue, end the report with `Closes <repository>#<number>`.

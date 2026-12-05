@@ -5,19 +5,18 @@ import httpx
 import pytest
 from ops_gate.table import load_table
 
-from repo_steward import approvals, codex, maintain, ops, runs
+from repo_steward import approvals, maintain, ops, runs
 from repo_steward.backend import Backend
 from repo_steward.enablings import Enablings
 from repo_steward.proposals import Proposal, Proposals
 from repo_steward.repos import Repo
-from repo_steward.reviews import APPROVED, Verdict
 from tests.conftest import TABLE
 
 SUITE = Repo("RetroSpeedLab/retro-speedlab-suite", Path("suite"), Path("suite.git"), "AGENTS.md", ())
 
 
 def proposal(
-    monkeypatch: pytest.MonkeyPatch, commit: str, approved: bool
+    monkeypatch: pytest.MonkeyPatch, commit: str, check: str | None
 ) -> tuple[maintain.Proposed, list[tuple[str, str]]]:
     bodies: list[tuple[str, str]] = []
 
@@ -25,17 +24,14 @@ def proposal(
         bodies.append((commit, report))
         return f"https://github.com/{repo.repository}/pull/1"
 
-    def review(repo: Repo, commit: str, report: str) -> Verdict:
-        return Verdict("Codex", approved, "Looks right." if approved else "No test covers it.")
-
     def head(repo: Repo, *arguments: str) -> str:
         return commit + "\n"
 
     def changed(repo: Repo, branch: str) -> bool:
         return True
 
-    def passing(repo: Repo, environment: dict[str, str]) -> None:
-        return None
+    def checked(repo: Repo, environment: dict[str, str]) -> str | None:
+        return check
 
     def discard(repo: Repo, branch: str) -> None:
         return None
@@ -45,30 +41,28 @@ def proposal(
 
     monkeypatch.setattr(maintain, "read_as_agent", report)
     monkeypatch.setattr(maintain, "changed", changed)
-    monkeypatch.setattr(maintain, "failing_check", passing)
+    monkeypatch.setattr(maintain, "failing_check", checked)
     monkeypatch.setattr(maintain, "agent_git", head)
     monkeypatch.setattr(maintain, "discard", discard)
     monkeypatch.setattr(maintain, "proposed", proposed)
-    monkeypatch.setattr(codex, "review", review)
     return maintain.propose(SUITE, "token", "maintainer/x", Path("r.md"), "", {}), bodies
 
 
-def test_a_commit_its_reviewer_approves_becomes_a_pull_request_that_names_the_approval(
+def test_a_commit_that_passes_its_checks_becomes_a_pull_request_with_the_report(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    found, bodies = proposal(monkeypatch, "a" * 40, True)
-    approval = f"{APPROVED.format(reviewer='Codex', commit='a' * 40)}: Looks right."
+    found, bodies = proposal(monkeypatch, "a" * 40, None)
 
     assert found.pull_requests == ["https://github.com/RetroSpeedLab/retro-speedlab-suite/pull/1"]
-    assert bodies == [("a" * 40, f"Fixed the stall.\n\n{approval}{maintain.CLAUDE_FOOTER}")]
+    assert bodies == [("a" * 40, f"Fixed the stall.{maintain.CLAUDE_FOOTER}")]
 
 
-def test_a_commit_its_reviewer_rejects_is_dropped(monkeypatch: pytest.MonkeyPatch) -> None:
-    found, bodies = proposal(monkeypatch, "b" * 40, False)
+def test_a_commit_that_fails_a_check_is_dropped(monkeypatch: pytest.MonkeyPatch) -> None:
+    found, bodies = proposal(monkeypatch, "b" * 40, "uv run pytest")
 
     assert (found.pull_requests, bodies) == ([], [])
     assert found.dropped == [
-        "No pull request for retro-speedlab-suite: Codex rejected `bbbbbbb`: No test covers it., "
+        "No pull request for retro-speedlab-suite: `uv run pytest` failed in the final checks, "
         "so its commit was dropped."
     ]
 

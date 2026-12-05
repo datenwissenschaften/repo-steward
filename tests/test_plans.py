@@ -14,7 +14,7 @@ from repo_steward.inbox import Inbox
 from repo_steward.limits import CLAUDE, UsageLimit
 from repo_steward.plans import FINISHED, FIRST, PAUSED, RESUMED, STOPPED, Plans
 from repo_steward.sessions import Sessions
-from repo_steward.state import Request, load_state
+from repo_steward.state import Request, Stop, load_state, stamp
 from tests.conftest import example
 from tests.test_inbox import Pushes
 
@@ -227,7 +227,7 @@ def test_a_step_that_fails_twice_pauses_its_plan_in_a_thread_and_the_next_plan_g
     [(thread, opened)] = runner.inbox.threads.known.items()
     assert (opened.text, opened.alert) == (text, False)
     assert [push[:2] for push in runner.pushes] == [(thread, text.splitlines()[0])]
-    assert load_state(runner.inbox.path).plans.stopped == ["suite"]
+    assert [(stop.name, stop.thread) for stop in load_state(runner.inbox.path).plans.stopped] == [("suite", thread)]
 
     runner.poll()
     assert SPLIT in runner.requests[2]
@@ -294,7 +294,7 @@ def test_work_on_a_plan_moves_it_first_and_lifts_its_pause(monkeypatch: pytest.M
     github = FakeGithub(monkeypatch)
     github.files = {"docs/music-ab-implementation-plan.md"}
     runner = Runner(tmp_path, {"suite": SUITE_PLAN, "music-ab": DESIGN_PLAN}, DONE)
-    runner.plans.work.stopped = ["music-ab"]
+    runner.plans.work.stopped = [Stop("music-ab", "5a5a5a5a", stamp())]
     runner.inbox.ask("work on music-ab")
     runner.inbox.ask("work on the HUD")
 

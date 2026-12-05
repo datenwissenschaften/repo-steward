@@ -1,6 +1,6 @@
 site_name: repo-steward
 site_url: https://docs.datenwissenschaften.com/repo-steward/
-site_description: "An AI maintainer that runs your repository: you talk to it in your own console on your phone, it works your plans one pull request at a time, Claude builds, Codex reviews, CI decides."
+site_description: "An AI maintainer that runs your repository: you talk to it in your own console on your phone, it works your plans one pull request at a time, Claude builds, CI decides."
 repo_url: https://github.com/datenwissenschaften/repo-steward
 repo_name: datenwissenschaften/repo-steward
 copyright: Released under the MIT licence. © 2026 Dr. Franke Datenwissenschaften OÜ

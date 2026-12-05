@@ -4,6 +4,21 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-05
+
+### Removed
+
+- The Codex review is gone, and with it `codex-as-agent`, the Codex CLI in the image, the review prompt and schema, and the parsing of Codex's usage limits. Claude builds and CI decides: a commit that passes the repository's checks becomes a pull request, and the steward squash-merges it once its CI is green, with no approval in its body. Pull requests opened by 0.4 merge the same way. A ChatGPT sign-in is no longer needed.
+
+### Added
+
+- A paused plan is tried again by itself a day after it paused, and its message goes at that moment; when it fails twice again, it pauses again with a new message.
+- A paused plan's message goes as soon as the plan has no open step left, its file is gone, or the owner says `work on <name>`.
+
+### Changed
+
+- The inbox keeps each paused plan with its message and the time it paused. An inbox saved by 0.4 loads as it is: its paused plans keep their messages and count as paused since the upgrade.
+
 ## [0.4.0] - 2026-12-05
 
 ### Added
@@ -98,7 +113,8 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 - RetroSpeedLab's configuration and product brief as the worked example.
 - CI with ruff, mypy, pytest and gitleaks, and PyPI trusted publishing on GitHub releases.
 
-[Unreleased]: https://github.com/datenwissenschaften/repo-steward/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/datenwissenschaften/repo-steward/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/datenwissenschaften/repo-steward/compare/v0.2.0...v0.2.1

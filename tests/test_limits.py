@@ -5,30 +5,10 @@ from claude_agent_sdk import ResultMessage
 from repo_steward.limits import (
     RESET_MARGIN,
     UNKNOWN_RESET_PAUSE,
-    codex_limit,
-    codex_reset,
     limited,
     pause_until,
     reset,
 )
-
-CODEX_LIMIT = "ERROR: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit"
-
-
-def test_a_codex_usage_limit_pauses_until_its_reset() -> None:
-    today = f"{CODEX_LIMIT} https://chatgpt.com/settings/usage to purchase more credits or try again at 3:45 PM."
-    later = f"{CODEX_LIMIT} or try again at Nov 26th, 2026 1:05 AM."
-    limit = codex_limit(today, NOW)
-
-    assert codex_reset(today, NOW) == datetime(2026, 11, 23, 15, 45, tzinfo=UTC)
-    assert codex_reset(f"{CODEX_LIMIT} or try again at 9:00 AM.", NOW) == datetime(2026, 11, 24, 9, tzinfo=UTC)
-    assert codex_reset(later, NOW) == datetime(2026, 11, 26, 1, 5, tzinfo=UTC)
-    assert limit is not None and limit.until == datetime(2026, 11, 23, 15, 45, tzinfo=UTC) + RESET_MARGIN
-    assert str(limit).startswith("Codex usage limit until")
-    unknown = codex_limit(CODEX_LIMIT, NOW)
-    assert unknown is not None and unknown.until == NOW + UNKNOWN_RESET_PAUSE
-    assert codex_limit("error: stream disconnected", NOW) is None
-
 
 NOW = datetime(2026, 11, 23, 12, 5, tzinfo=UTC)
 

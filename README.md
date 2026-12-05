@@ -1,18 +1,17 @@
 # repo-steward
 
-![Two AI maintainers at a workbench: one tends the branches, the other reviews and gives a thumbs up, and the CI light is green](https://raw.githubusercontent.com/datenwissenschaften/repo-steward/main/assets/banner.webp)
+![Two AI maintainers at a workbench, tending the branches while the CI light is green](https://raw.githubusercontent.com/datenwissenschaften/repo-steward/main/assets/banner.webp)
 
 [![CI](https://github.com/datenwissenschaften/repo-steward/actions/workflows/ci.yml/badge.svg)](https://github.com/datenwissenschaften/repo-steward/actions/workflows/ci.yml) [![Docs](https://github.com/datenwissenschaften/repo-steward/actions/workflows/docs.yml/badge.svg)](https://docs.datenwissenschaften.com/repo-steward/) [![PyPI](https://img.shields.io/pypi/v/repo-steward.svg)](https://pypi.org/project/repo-steward/) ![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**An AI maintainer that runs your repository, and you talk to it in your own console, installed on your phone.** You ask, it opens a pull request; it works your plans one pull request at a time, Claude Code builds, Codex reviews, and CI decides what merges.
+**An AI maintainer that runs your repository, and you talk to it in your own console, installed on your phone.** You ask, it opens a pull request; it works your plans one pull request at a time, Claude Code builds, and CI decides what merges.
 
 - **Your console, your phone.** The steward serves its own web console on your domain, a chat with your maintainer. Install it as an app from the browser and sign in with your Discord account. Every request, answer, approval and alert arrives as a short message, what needs you first, and a push reaches your phone when a request is answered, an approval waits or something fails.
 - **You steer in one tap.** Each request gets its own thread, and each message shows the one button you most likely press, such as *Approve* or *Retry*, with the rest in its menu. A reply in the thread continues the work.
 - **It asks before it guesses.** A running session can interview you on a product decision: a question with a few options, its recommendation first, answered in one tap while the session waits.
 - **Your plans move while you sleep.** Between requests it takes the next open step of your [Kanso](https://github.com/datenwissenschaften/kanso) implementation plans, one session and one pull request per step, through [`kanso-runner`](https://pypi.org/project/kanso-runner/).
-- **Nothing merges on one model's word.** Claude Code writes every change, Bugsink fixes included, and Codex reviews the exact commit against a JSON verdict schema. A rejected commit is dropped, and its reason goes back to the next session.
-- **CI decides.** It squash-merges only a green pull request whose head commit was approved. A red one is closed, and its failed steps' logs feed the retry. Pull requests that touch your owner paths, such as `.github/` or `deploy/`, wait for your merge.
-- **It respects your limits.** A Claude or Codex usage limit pauses the sessions until the reset. Quiet windows hold merges and plan sessions while other jobs run.
+- **Claude builds, CI decides.** Claude Code writes every change, Bugsink fixes included, and the steward runs your repository's own checks again before it opens a pull request; a commit that fails one is dropped, and its reason goes back to the next session. The pull request squash-merges once its CI is green. A red one is closed, and its failed steps' logs feed the retry. Pull requests that touch your owner paths, such as `.github/` or `deploy/`, wait for your merge.
+- **It respects your limits.** A Claude usage limit pauses the sessions until the reset. Quiet windows hold merges and plan sessions while other jobs run.
 - **Your other services use the same console.** A small API lets any service put a card in front of you and take your answer back, such as an article to publish or a video to post.
 - **One tap for what you ask often.** Shortcut chips above the input open a short form that becomes a request, or fetch a report from your backend as a card with green and red changes.
 - **Optional:** [Bugsink](https://www.bugsink.com) alerts become cards it fixes, and server repairs run through [`ops-gate`](https://pypi.org/project/ops-gate/): read verbs at once, destructive ones only after you approve them on your backend.
@@ -29,8 +28,7 @@ The [documentation](https://docs.datenwissenschaften.com/repo-steward/) covers g
 owner    → console: "The HUD clock is too small on the stream"
 steward  → a new card: 🔧 Working on it
 Claude   → commits the fix with a test on maintainer/2026-12-03T0910
-steward  → runs every check of AGENTS.md again, as the agent user
-Codex    → APPROVE: "the clock scales with the overlay and the test covers it"
+steward  → runs every check of AGENTS.md again, as the agent user: all pass
 steward  → 🔀 Opened …/pull/412, a push to the phone; once CI is green: 🔀 Merged
 ```
 
@@ -40,15 +38,15 @@ steward  → 🔀 Opened …/pull/412, a push to the phone; once CI is green: �
 console ─┐                        ┌─ Claude Code session as the agent user, with the shipped and your own skills
 Bugsink ─┼─▶ inbox ─▶ one queue ─┤        │ commit + report
 plans   ─┘     │                  │        ▼
-               │                  └─ checks from your rules file ─▶ Codex's review ─▶ pull request
-               └─ every 2 minutes: CI green + approved head + no owner path + no quiet window ─▶ squash merge
+               │                  └─ checks from your rules file ─▶ pull request
+               └─ every 2 minutes: CI green + no owner path + no quiet window ─▶ squash merge
 ```
 
 - `repo-steward inbox` is the long-running process: the console on port 8000, alerts, plans, cards and merges. Put it behind a reverse proxy that terminates TLS on the console's domain.
 - `repo-steward run` is one scheduled session on the most important work, for a cron.
 - `repo-steward ask --message "…"` is one session on a request.
 
-Sessions run as a separate `agent` user through the [`deploy/sandbox`](deploy/sandbox) wrappers, so the agent never sees the steward's tokens; the steward pushes the reviewed commit itself. The agent's git trusts only the steward's bare mirror it clones from. [`deploy/Dockerfile`](deploy/Dockerfile) builds that image, the console included.
+Sessions run as a separate `agent` user through the [`deploy/sandbox`](deploy/sandbox) wrappers, so the agent never sees the steward's tokens; the steward pushes the checked commit itself. The agent's git trusts only the steward's bare mirror it clones from. [`deploy/Dockerfile`](deploy/Dockerfile) builds that image, the console included.
 
 ## The console
 
@@ -67,7 +65,7 @@ The console is an installable web app (a manifest and a service worker) that the
 
 - **Only the owner signs in.** Discord only proves who the person is: the steward compares the Discord user id with `console.owner` and answers everyone else with 403. The session is the steward's own signed cookie, `Secure`, `HttpOnly` and `SameSite=Strict`; every action needs the session's CSRF token and the console's own `Origin`. A strict Content-Security-Policy lets the page run only its own bundled script.
 - **The steward never holds the approver's key.** A destructive ops step runs only with a signature from `ops_gate.approval.sign_run`, and that key lives on your backend, never in the steward's process or container. The console's *Approve* opens the backend's own decision page, which signs in the owner itself with Discord, checks the user id against Discord's API and only then signs. So the agent's harness cannot approve its own commands, even if it took over the steward.
-- **The agent never sees a secret.** Sessions, checks and reviews run as the `agent` user, and the text the console shows or pushes is redacted.
+- **The agent never sees a secret.** Sessions and checks run as the `agent` user, and the text the console shows or pushes is redacted.
 
 ## Configure
 
@@ -108,8 +106,6 @@ Secrets come from the environment:
 | `VAPID_PRIVATE_KEY` | Web Push, the raw private key as `npx web-push generate-vapid-keys` prints it |
 | `CONSOLE_API_KEY` | the key other services send to the producer API |
 | `BUGSINK_API_TOKEN` | with Bugsink; `BUGSINK_DSN` reports the steward's own errors |
-
-Codex signs in once inside the container for the reviews with `codex-as-agent login --device-auth`.
 
 **Backend.** The backend holds the approver's signing key, so the steward needs a small one you host. Each call from the steward carries `X-API-Key: $BACKEND_API_KEY`:
 

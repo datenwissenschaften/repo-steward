@@ -21,9 +21,7 @@ from repo_steward.github import (
     workflow_runs,
 )
 from repo_steward.inbox import Inbox
-from repo_steward.limits import CODEX
 from repo_steward.proposals import Proposals
-from repo_steward.reviews import APPROVED
 
 CHECK_EVERY = timedelta(minutes=2)
 OWNER_MERGE_NOTE = "🧑 {url} needs the owner's merge: it changes {paths}"
@@ -68,7 +66,6 @@ class Merges:
         self.token = token
         self.due = datetime.now(UTC)
         self.failed: set[str] = set()
-        self.unreviewed: set[str] = set()
         self.held: set[str] = set()
 
     def poll(self) -> None:
@@ -86,12 +83,7 @@ class Merges:
         if state == CI_FAILED:
             self.work_again(repository, pull, runs, thread)
             return
-        if (
-            state != CI_PASSED
-            or not self.approved(pull)
-            or self.quiet.blocks(now)
-            or self.owners(repository, pull, thread)
-        ):
+        if state != CI_PASSED or self.quiet.blocks(now) or self.owners(repository, pull, thread):
             return
         if (merged := merge(self.token, repository, pull)) is None:
             return
@@ -107,14 +99,6 @@ class Merges:
         if (proposal := enabling(thread, merged, before, after)) is not None:
             self.proposals.add(proposal)
             self.inbox.threads.note(thread, NEEDS_ENABLE.format(verbs=proposal.reason, hosts=proposal.host))
-
-    def approved(self, pull: dict[str, Any]) -> bool:
-        if pull["body"] is not None and APPROVED.format(reviewer=CODEX, commit=pull["head"]["sha"]) in pull["body"]:
-            return True
-        if pull["html_url"] not in self.unreviewed:
-            self.unreviewed.add(pull["html_url"])
-            logger.info(f"{pull['html_url']} is not merged: Codex did not approve its head {pull['head']['sha']}")
-        return False
 
     # shortcut: the held heads are kept in memory, so a restart tells the thread once more
     def owners(self, repository: str, pull: dict[str, Any], thread: str | None) -> bool:
