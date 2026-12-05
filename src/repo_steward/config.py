@@ -4,9 +4,10 @@ from datetime import datetime, time, timedelta
 from pathlib import Path
 from string import Formatter
 from typing import Annotated, Any, Literal
+from zoneinfo import ZoneInfo
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 REFERENCE = re.compile(r"\$\{(\w+)\}")
 REPOSITORY = r"^[\w.-]+/[\w.-]+$"
@@ -14,6 +15,9 @@ COLOR = r"^#[0-9a-fA-F]{6}$"
 FIELD_NAME = r"^[a-z][a-z0-9_]*$"
 # the action that sends a form carries its shortcut's index under this name, next to the fields
 SHORTCUT = "shortcut"
+# a relative path in the config is relative to the config file's folder, which loading passes as this context
+FOLDER = "folder"
+FONT_SUFFIX = ".woff2"
 
 
 class Section(BaseModel):
@@ -53,6 +57,8 @@ class Sessions(Section):
     summary_model: str
     minutes: int = Field(gt=0)
     poll_seconds: int = Field(gt=0)
+    # how long a session waits for the owner's answers to its interview before it goes on with its recommendation
+    interview_minutes: int = Field(gt=0)
     readable: tuple[Path, ...]
 
 
@@ -89,6 +95,22 @@ class Theme(Section):
     background: str = Field(pattern=COLOR)
     surface: str = Field(pattern=COLOR)
     text: str = Field(pattern=COLOR)
+    # the font of headings and buttons, a .woff2 file the steward serves itself
+    heading_font: Path | None
+    scanlines: bool
+
+    @field_validator("heading_font")
+    @classmethod
+    def font_file(cls, font: Path | None, info: ValidationInfo) -> Path | None:
+        if font is None:
+            return None
+        if not font.is_absolute():
+            if info.context is None or FOLDER not in info.context:
+                raise ValueError(f"the heading font {font} is relative, but no config folder was given")
+            font = info.context[FOLDER] / font
+        if font.suffix != FONT_SUFFIX or not font.is_file():
+            raise ValueError(f"the heading font {font} is no {FONT_SUFFIX} file")
+        return font
 
 
 class TextInput(Section):
@@ -135,6 +157,8 @@ class Console(Section):
     url: str = Field(pattern=r"^https://[\w.-]+(:\d+)?$")
     owner: str = Field(pattern=r"^\d+$")
     theme: Theme | None
+    # the owner's time zone: the console says older times in it
+    time_zone: ZoneInfo
     shortcuts: tuple[Shortcut, ...]
 
 
@@ -179,4 +203,4 @@ def expanded(value: Any, environment: dict[str, str]) -> Any:
 
 def load_config(path: Path) -> Config:
     document = yaml.safe_load(path.read_text(encoding="utf-8"))
-    return Config.model_validate(expanded(document, dict(os.environ)))
+    return Config.model_validate(expanded(document, dict(os.environ)), context={FOLDER: path.parent})

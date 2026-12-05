@@ -40,18 +40,7 @@ check the time with date. When the time runs out before the fix is complete and 
 no pull request opens for half-finished work. Instead write precisely in the report and in the closing sentences what
 is done, what is missing and where, so the next run continues from there: it reads your earlier reports.
 
-## Console
-
-The owner reads every answer in their console, often as a push on a phone between other work, so keep it short
-and on point:
-
-- The first line says the state and, when the owner must act, the one thing to do as an imperative, for example
-  "Add `UPTIME_URL` to the vault." Start it with ✅ when nothing is left for the owner.
-- At most three short bullets after it, only what the owner needs.
-- No narration of what you tried, no repetition, no tool names, internal paths, hostnames or secrets. Link only to
-  what the owner can open, such as a pull request.
-- Times only when they matter, in the owner's time zone as the brief names it. At most 300 characters: the maintainer
-  cuts a longer text at its last whole line.
+{console}{interview}
 {bugsink}{servers}
 ## Rules
 

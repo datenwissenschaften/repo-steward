@@ -22,6 +22,14 @@ def read(path: Path) -> Proposal:
     return Proposal(kept["id"], kept["thread"], kept["host"], tuple(kept["words"]), kept["reason"])
 
 
+# a decision on another thread may take the proposal between listing and reading it
+def present(path: Path) -> Proposal | None:
+    try:
+        return read(path)
+    except FileNotFoundError:
+        return None
+
+
 class Proposals:
     def __init__(self, folder: Path) -> None:
         folder.mkdir(parents=True, exist_ok=True)
@@ -31,14 +39,13 @@ class Proposals:
         saved(self.folder / f"{proposal.id}{SUFFIX}", json.dumps(asdict(proposal)))
 
     def all(self) -> list[Proposal]:
-        return [read(path) for path in sorted(self.folder.glob(f"*{SUFFIX}"))]
+        return [found for path in sorted(self.folder.glob(f"*{SUFFIX}")) if (found := present(path)) is not None]
 
     def of(self, thread: str) -> tuple[Proposal, ...]:
         return tuple(proposal for proposal in self.all() if proposal.thread == thread)
 
     def read(self, proposal: str) -> Proposal | None:
-        path = self.folder / f"{proposal}{SUFFIX}"
-        return read(path) if path.is_file() else None
+        return present(self.folder / f"{proposal}{SUFFIX}")
 
     def take(self, proposal: str) -> Proposal | None:
         taken = self.read(proposal)

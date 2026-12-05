@@ -92,7 +92,8 @@ def test_a_finished_request_is_answered_with_its_pull_request_and_pushed(tmp_pat
 
     assert notes(owner_inbox, thread) == [WORKING_NOTE, answer]
     assert load_state(tmp_path / STATE_FILE).pending == []
-    assert pushes(owner_inbox) == [(thread, "Fix it", answer)]
+    pushed = f"🔀 Opened [PR #7]({PULL_REQUEST})\nFixed the search."
+    assert pushes(owner_inbox) == [(thread, "Fix it", pushed)]
 
 
 def test_a_raising_request_is_retried_once_then_handed_to_the_owner(tmp_path: Path) -> None:
@@ -117,7 +118,7 @@ def test_a_raising_request_is_retried_once_then_handed_to_the_owner(tmp_path: Pa
     assert owner_inbox.state.pending == []
 
 
-def test_a_result_is_one_short_note_and_a_done_result_needs_no_owner(tmp_path: Path) -> None:
+def test_a_result_is_kept_whole_without_workspace_paths_and_a_done_result_needs_no_owner(tmp_path: Path) -> None:
     owner_inbox = inbox(tmp_path)
     thread = asked(owner_inbox, "Fix it")
     long = "Add `UPTIME_URL` to the vault. See the [report](/workspace/agent/reports/x.md).\n" + "- detail\n" * 60
@@ -127,7 +128,7 @@ def test_a_result_is_one_short_note_and_a_done_result_needs_no_owner(tmp_path: P
 
     assert notes(owner_inbox, thread) == [
         WORKING_NOTE,
-        OWNER_NOTE.format(reason="Add `UPTIME_URL` to the vault. See the report.\n- detail"),
+        OWNER_NOTE.format(reason="Add `UPTIME_URL` to the vault. See the report.\n" + "- detail\n" * 59 + "- detail"),
         WORKING_NOTE,
         "✅ The secrets sync is green again.",
     ]
@@ -326,7 +327,7 @@ def test_a_new_bugsink_issue_gets_one_card_is_queued_pushed_and_its_summary_is_i
     assert owner_inbox.threads.known[thread].alert
     assert bugsink.comments == [("a1b2", f"Console · Maintainer: {SUMMARY}")]
     assert [request.thread for request in owner_inbox.state.pending] == [thread]
-    assert pushes(owner_inbox) == [(thread, HEADLINE, f"{HEADLINE}\n{SUMMARY}")]
+    assert pushes(owner_inbox) == [(thread, HEADLINE, f"RETRO-SPEEDLAB-OPS-3 · error · Disk almost full\n{SUMMARY}")]
 
 
 def test_a_regressed_issue_says_so_in_its_thread(tmp_path: Path) -> None:
@@ -399,7 +400,7 @@ def test_a_failed_resolve_keeps_the_card_and_says_so(tmp_path: Path) -> None:
     owner_inbox, issue_board = checked(tmp_path, bugsink, VERIFY, PASSED)
 
     said = notes(owner_inbox, card_thread(issue_board, "c3d4"))[-1]
-    assert said.startswith("🧑 Needs the owner: the check passed, but Bugsink did not resolve the issue")
+    assert said.startswith("🧑 The check passed, but Bugsink did not resolve the issue")
     assert list(issue_board.shown) == ["c3d4"]
 
 

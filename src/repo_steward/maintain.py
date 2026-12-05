@@ -25,6 +25,9 @@ from repo_steward.environment import (
 )
 from repo_steward.followups import Outcome
 from repo_steward.github import open_pull_request
+from repo_steward.interviews import ALLOWED_TOOLS as INTERVIEW_TOOLS
+from repo_steward.interviews import SERVER_NAME as INTERVIEW_SERVER
+from repo_steward.interviews import Interviews, interview_server
 from repo_steward.ops import SERVER_NAME as OPS_SERVER
 from repo_steward.ops import Ops, host_ops, merged_table, ops_server, tool_names
 from repo_steward.prompt import render
@@ -84,14 +87,19 @@ class Proposed:
         self.pull_requests.append(url)
 
 
-# where a session reports: the thread its ops steps and proposals belong to, and how a line reaches it
+# where a session reports: the thread its ops steps, proposals and interviews belong to, and how a line reaches it
 @dataclass(slots=True, frozen=True)
 class Where:
     thread: str | None
     say: Callable[[str], object]
+    interviews: Interviews | None
+
+    @property
+    def interviewing(self) -> bool:
+        return self.thread is not None and self.interviews is not None
 
 
-NOWHERE = Where(None, logger.info)
+NOWHERE = Where(None, logger.info, None)
 
 
 def repo_of(config: Config, workspace: Path, checks: tuple[str, ...]) -> Repo:
@@ -151,13 +159,15 @@ def propose(repo: Repo, token: str, branch: str, report: Path, fixes: str, envir
     return found
 
 
-def servers(config: Config, bugsink: Bugsink | None, ops: Ops | None, thread: str | None) -> dict[str, McpServerConfig]:
+def servers(config: Config, bugsink: Bugsink | None, ops: Ops | None, where: Where) -> dict[str, McpServerConfig]:
     found: dict[str, McpServerConfig] = {}
+    if where.thread is not None and where.interviews is not None:
+        found[INTERVIEW_SERVER] = interview_server(where.interviews, where.thread)
     if bugsink is not None:
         found[SERVER_NAME] = bugsink_server(bugsink)
     if ops is not None:
         backend = Backend(config.backend.url, secret(BACKEND_KEY))
-        found[OPS_SERVER] = ops_server(ops, Proposals(WORKSPACE / PROPOSALS_DIR), backend, thread)
+        found[OPS_SERVER] = ops_server(ops, Proposals(WORKSPACE / PROPOSALS_DIR), backend, where.thread)
     return found
 
 
@@ -170,7 +180,8 @@ def claude_session(
     if config.ops is not None:
         ops = host_ops(merged_table(token, config.repository.name, config.ops.table), where.say)
     tools = [*(ALLOWED_TOOLS if bugsink is not None else []), *([] if ops is None else tool_names(ops.table))]
-    agent_options = options(config, cwd, readable, servers(config, bugsink, ops, where.thread), tools)
+    tools += INTERVIEW_TOOLS if where.interviewing else []
+    agent_options = options(config, cwd, readable, servers(config, bugsink, ops, where), tools)
     return asyncio.run(work(request, agent_options, config.sessions.minutes))
 
 
@@ -195,7 +206,7 @@ def session(config: Config, stamp: str, message: str | None, where: Where, issue
     cwd = WORKSPACE / AGENT_DIR / REPOS_DIR
     product = None if config.repository.skills is None else repo.path / config.repository.skills
     install_skills(SKILLS, product, cwd)
-    request = render(config, repo, token, message, report)
+    request = render(config, repo, token, message, report, where.interviewing)
     if issue is not None and bugsink is not None:
         request += took_on(bugsink, issue)
     summary = claude_session(config, token, request, (cwd, report), bugsink, where)

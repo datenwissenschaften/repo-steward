@@ -2,7 +2,7 @@ from collections.abc import Callable
 
 from loguru import logger
 
-from repo_steward.console.brief import brief
+from repo_steward.console.brief import brief, stripped
 from repo_steward.environment import redacted
 from repo_steward.state import Note, Request, Thread, new_id, stamp
 
@@ -28,6 +28,12 @@ def title(text: str) -> str:
     return text.splitlines()[0]
 
 
+# a push says what it is and, in one more line, why
+def pushed_body(text: str) -> str:
+    found = brief(text)
+    return found.headline if found.why is None else f"{found.headline}\n{found.why}"
+
+
 def history(lead: str, thread: Thread) -> str:
     said = [f"{note.author}: {note.text}" for note in thread.notes]
     return lead + thread.text + HISTORY + "\n\n".join(said)
@@ -44,17 +50,17 @@ class Threads:
         self.known[thread] = Thread(alert=alert, text=shown, opened=stamp(), notes=[])
         self.save()
         if pushed:
-            self.push(thread, title(shown), brief(shown))
+            self.push(thread, title(shown), pushed_body(shown))
 
     def note(self, thread: str, text: str) -> None:
         if thread not in self.known:
             logger.info(f"Thread {thread} is gone, so its note is dropped: {text}")
             return
-        shown = brief(redacted(text))
+        shown = stripped(redacted(text)).strip()
         self.known[thread].notes.append(Note(MAINTAINER_LABEL, shown, stamp()))
         self.save()
         if shown.startswith(PUSHED):
-            self.push(thread, title(self.known[thread].text), shown)
+            self.push(thread, title(self.known[thread].text), pushed_body(shown))
 
     def said(self, thread: str, text: str) -> None:
         self.known[thread].notes.append(Note(OWNER_LABEL, text, stamp()))

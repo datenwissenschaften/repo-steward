@@ -1,110 +1,127 @@
-from datetime import datetime
-
 from repo_steward.backend import decision_url
-from repo_steward.console.a2ui import (
-    Component,
-    Surface,
-    bound,
-    card,
-    column,
-    divider,
-    event_button,
-    field,
-    link_button,
-    row,
-    text,
-)
-from repo_steward.console.brief import brief
-from repo_steward.console.items import OWNER, WORK_LABELS, Item, asked, deny_button, proposal_button
-from repo_steward.state import Note
+from repo_steward.console.a2ui import Component, Surface, event_button, link_button, row, text
+from repo_steward.console.display import DONE, NEEDS, WORKING
+from repo_steward.console.interview import interview_parts
+from repo_steward.console.items import OWNER, PULL_OPEN, WAITING, Item, asked, because, deny_button, proposal_button
+from repo_steward.console.messages import actions, body, said
+from repo_steward.console.times import Moment
+from repo_steward.issues import HEADLINE
+from repo_steward.proposals import Proposal
 
 ITEM = "item-{thread}"
 THREAD = "thread-{thread}"
-SHOWN_NOTES = 3
-SHOWN_TIME = "%d %b %H:%M UTC"
 SHOWN_PROPOSALS = 3
 CHECK_LABEL = "Done, check again"
-REPLY = "/reply"
+RETRY_LABEL = "Retry"
+NOW_LABEL = "Work on it now"
+AGAIN_LABEL = "Work on it again"
+DISMISS_LABEL = "Dismiss"
+SECTIONS = {OWNER: NEEDS, DONE: DONE}
+
+Buttons = list[list[Component]]
 
 
-def header(item: Item) -> list[Component]:
-    parts = [text("title", f"**{item.title}**", "body"), text("status", brief(item.status.line), "caption")]
-    return [*parts, text("summary", brief(item.summary), "body")] if item.summary else parts
+def section(item: Item) -> str:
+    return NEEDS if item.proposals or item.interview is not None else SECTIONS.get(item.status.phase, WORKING)
 
 
-def said(index: int, note: Note) -> Component:
-    return text(
-        f"note_{index}",
-        f"**{note.author}** · {datetime.fromisoformat(note.at).strftime(SHOWN_TIME)}  \n{note.text}",
-        "body",
-    )
+# an alert's title reads as words; its short id and level stay small beside the time
+def title_of(item: Item) -> tuple[str, str | None]:
+    found = HEADLINE.fullmatch(item.title)
+    return (item.title, None) if found is None or not item.alert else (found["title"], found["id"])
 
 
-def told(item: Item) -> list[Note]:
-    return [note for note in item.history if note.text != brief(item.status.line)]
+def last_at(item: Item) -> str:
+    return item.history[-1].at if item.history else item.opened
 
 
-# a card shows the latest distinct lines; the thread view shows every one
-def recent(item: Item) -> list[Note]:
-    return list({(note.author, note.text): note for note in told(item)}.values())[-SHOWN_NOTES:]
-
-
-def notes(shown: list[Note]) -> list[Component]:
-    return [divider("notes_divider"), *(said(index, note) for index, note in enumerate(shown))] if shown else []
+def header(item: Item, moment: Moment) -> list[Component]:
+    title, small = title_of(item)
+    shown = event_button("title", f"**{title}**", "borderless", "open", {"thread": item.thread})
+    meta = moment.ago(last_at(item)) if small is None else f"{small} · {moment.ago(last_at(item))}"
+    return [*shown, text("meta", meta, "caption")]
 
 
 def pulls(item: Item) -> list[Component]:
-    return [
-        part
+    chips = [
+        link_button(f"pull_{index}", f"PR #{pull.number} · {pull.title} · {pull.ci}", "borderless", pull.url)
         for index, pull in enumerate(item.pull_requests)
-        for part in link_button(
-            f"pull_{index}", f"PR #{pull.number} · {pull.title} · {pull.ci}", "borderless", pull.url
-        )
+    ]
+    return (
+        [row("pulls", [chip[0]["id"] for chip in chips]), *(part for chip in chips for part in chip)] if chips else []
+    )
+
+
+def decision(backend: str, index: int, proposal: Proposal) -> tuple[list[Component], Buttons]:
+    approve = link_button(f"approve_{index}", "Approve", "primary", decision_url(backend, proposal_button(proposal)))
+    deny = link_button(f"deny_{index}", "Deny", "default", decision_url(backend, deny_button(proposal)))
+    reason = because(proposal)
+    return [
+        text(f"ask_{index}", asked(proposal), "body"),
+        *([] if reason is None else [text(f"because_{index}", reason, "body")]),
+    ], [approve, deny]
+
+
+def decided(index: int, parts: list[Component], pair: Buttons) -> list[Component]:
+    return [
+        *parts,
+        row(f"decide_{index}", [button[0]["id"] for button in pair]),
+        *(part for button in pair for part in button),
     ]
 
 
-def decisions(item: Item, backend: str) -> list[Component]:
-    found: list[Component] = []
-    for index, proposal in enumerate(item.proposals[:SHOWN_PROPOSALS]):
-        approve = link_button(
-            f"approve_{index}", "Approve", "primary", decision_url(backend, proposal_button(proposal))
-        )
-        deny = link_button(f"deny_{index}", "Deny", "default", decision_url(backend, deny_button(proposal)))
-        buttons = row(f"decide_{index}", [approve[0]["id"], deny[0]["id"]])
-        found += [text(f"ask_{index}", asked(proposal), "body"), buttons, *approve, *deny]
-    return found
+# each proposal asks with its reason; the last one's Approve and Deny become the message's own buttons
+def decisions(item: Item, backend: str) -> tuple[list[Component], Buttons]:
+    shown = [decision(backend, index, proposal) for index, proposal in enumerate(item.proposals[:SHOWN_PROPOSALS])]
+    if not shown:
+        return [], []
+    *earlier, (last, pair) = shown
+    return [
+        *(part for index, (parts, buttons) in enumerate(earlier) for part in decided(index, parts, buttons)),
+        *last,
+    ], pair
 
 
-def controls(item: Item, opened: bool) -> list[Component]:
+# one button for the step the owner most likely takes, the others in the menu
+def buttons(item: Item) -> tuple[Buttons, Buttons]:
     phase, context = item.status.phase, {"thread": item.thread}
-    buttons: list[Component] = [] if opened else event_button("open", "Open thread", "borderless", "open", context)
+    check = event_button("check", CHECK_LABEL, "primary", "check", context)
+    dismiss = event_button("dismiss", DISMISS_LABEL, "borderless", "dismiss", context)
     if phase == OWNER:
-        buttons += event_button("check", CHECK_LABEL, "default", "check", context)
-    if phase in WORK_LABELS:
-        buttons += event_button("work", WORK_LABELS[phase], "primary", "work", context)
-        buttons += event_button("dismiss", "Dismiss", "borderless", "dismiss", context)
-    return [row("controls", [button["id"] for button in buttons if button["component"] == "Button"]), *buttons]
+        retry = event_button("work", RETRY_LABEL, "primary", "work", context)
+        return ([check], [retry, dismiss]) if item.alert else ([retry], [check, dismiss])
+    if phase == WAITING:
+        return [event_button("work", NOW_LABEL, "primary", "work", context)], [dismiss]
+    if phase == DONE:
+        shown = event_button("dismiss", DISMISS_LABEL, "default", "dismiss", context)
+        return [shown], [event_button("work", AGAIN_LABEL, "borderless", "work", context)]
+    return [], []
 
 
-def body(parts: list[Component]) -> list[Component]:
-    shown = [part for part in parts if part["id"] in top_level(parts)]
-    return [card("root", "body"), column("body", [part["id"] for part in shown]), *parts]
+def state(item: Item, backend: str) -> list[Component]:
+    asked, pair = decisions(item, backend)
+    shown, rest = buttons(item)
+    # beside an approval the thread's own buttons wait in its menu
+    if pair:
+        shown, rest = pair, [*shown, *rest]
+    return [*pulls(item), *asked, *interview_parts(item.interview)[0], *actions(shown, rest)]
 
 
-# a row's buttons and a button's label are children of their container, not of the card's column
-def top_level(parts: list[Component]) -> set[str]:
-    nested = {child for part in parts for child in part.get("children", [])}
-    labels = {part["child"] for part in parts if part["component"] == "Button"}
-    return {part["id"] for part in parts} - nested - labels
+# the status in a line, unless the question, the approval or the pull request chip below says it better
+def status_parts(item: Item) -> list[Component]:
+    if item.interview is not None or item.proposals or item.status.phase == PULL_OPEN:
+        return []
+    return said(item.status.line)
 
 
-def item_card(item: Item, backend: str) -> Surface:
-    parts = [*header(item), *notes(recent(item)), *pulls(item), *decisions(item, backend), *controls(item, False)]
-    return Surface(ITEM.format(thread=item.thread), tuple(body(parts)), {})
+def item_card(item: Item, backend: str, moment: Moment) -> Surface:
+    parts = [*header(item, moment), *status_parts(item), *state(item, backend)]
+    return Surface(ITEM.format(thread=item.thread), tuple(body(parts)), interview_parts(item.interview)[1])
 
 
-def thread_view(item: Item, backend: str) -> Surface:
-    reply = [field("reply", "Reply in this thread", REPLY, "longText")]
-    send = event_button("send", "Send reply", "primary", "reply", {"thread": item.thread, "text": bound(REPLY)})
-    parts = [*header(item), *notes(told(item)), *pulls(item), *decisions(item, backend), *controls(item, True)]
-    return Surface(THREAD.format(thread=item.thread), tuple(body([*parts, *reply, *send])), {"reply": ""})
+# below the thread's notes: its status when no note says it yet, and what the owner can do
+def state_card(item: Item, backend: str) -> Surface:
+    noted = bool(item.history) and item.history[-1].text == item.status.line
+    below = state(item, backend)
+    parts = [*([] if noted and below else status_parts(item)), *below]
+    return Surface(THREAD.format(thread=item.thread), tuple(body(parts)), interview_parts(item.interview)[1])

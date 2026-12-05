@@ -106,7 +106,7 @@ def test_a_proposal_needs_a_thread_and_an_approval_verb(tmp_path: Path) -> None:
     assert backend.proposed == [proposal]
     assert (proposal.host, proposal.words, proposal.reason) == ("main", ("retire",), "old containers hold 9 GB")
     assert proposals.take(proposal.id) == proposal and proposals.take(proposal.id) is None
-    assert ssh.said == ["🧑 Needs the owner: Approve `retire` on main."]
+    assert ssh.said == ["🧑 Approve `retire` on main."]
 
 
 def test_text_shown_from_a_session_is_redacted(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

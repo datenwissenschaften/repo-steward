@@ -1,9 +1,10 @@
 from concurrent.futures import Future
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
@@ -20,17 +21,20 @@ from repo_steward.console.lifecycle import CHECKING_NOTE, DENIED_NOTE, OPENED_NO
 from repo_steward.console.shortcuts import Shortcuts
 from repo_steward.console.workbench import Workbench
 from repo_steward.followups import Outcome
+from repo_steward.interviews import Interviews
 from repo_steward.proposals import Proposal, Proposals
 from repo_steward.sessions import Sessions
 from repo_steward.state import OWNER_REQUEST, VERIFY, Request
 from repo_steward.threads import CHECK_AGAIN, WORK_AGAIN
+from tests.conftest import run_now
 from tests.test_inbox import BUGSINK_ISSUE, PULL_REQUEST, FakeBugsink, board, notes
 
 BACKEND = "https://api.example.com"
-NEEDS_OWNER = "🧑 Needs the owner: the disk is full"
+ZONE = ZoneInfo("Africa/Johannesburg")
+NEEDS_OWNER = "🧑 The disk is full"
 PULL_LINE = "🔀 PR #7 · CI passed"
 RETIRE = Proposal("0a1b2c3d", "101", "main", ("retire",), "47 retired containers hold 9 GB")
-ASKED = "🧑 Needs you on main: `retire`, because 47 retired containers hold 9 GB"
+ASKED = "🧑 Run `retire` on main?"
 
 Components = dict[str, dict[str, Any]]
 
@@ -65,7 +69,7 @@ class Bench:
         return [request.thread for request in self.workbench.inbox.state.pending]
 
     def card(self, thread: str) -> Components:
-        [surface] = [shown for shown in self.display.screen.board if shown.id == f"item-{thread}"]
+        [surface] = [shown for shown in self.display.screen.board.surfaces if shown.id == f"item-{thread}"]
         return {component["id"]: component for component in surface.components}
 
 
@@ -95,14 +99,20 @@ def bench(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, needs_owner: bool) ->
 
     display = Told()
     shortcuts = Shortcuts((), httpx.HTTPTransport())
-    workbench = Workbench(owner_inbox, sessions, issues, proposals, display, ("token", BACKEND), shortcuts)
+    interviews = Interviews(run_now, owner_inbox.threads, timedelta(minutes=20))
+    workbench = Workbench(
+        owner_inbox, sessions, issues, proposals, display, ("token", BACKEND), shortcuts, ZONE, interviews
+    )
     workbench.poll()
     actions = Actions(workbench, proposals, (approve, partial(deny, proposals, owner_inbox.threads)))
     return Bench(workbench, actions, display, issues.shown["a1b2"].thread, approved)
 
 
+# the buttons in sight, then those in the card's menu
 def labels(card: Components) -> list[str]:
-    return [card[LABEL.format(id=child)]["text"] for child in card["controls"]["children"] if child != "open"]
+    sight = [child for child in card["actions"]["children"] if child != "menu"] if "actions" in card else []
+    tucked = card["menu_items"]["children"] if "menu_items" in card else []
+    return [card[LABEL.format(id=child)]["text"] for child in [*sight, *tucked]]
 
 
 def texts(card: Components) -> str:
@@ -118,17 +128,17 @@ def test_each_card_shows_its_state_and_only_its_buttons(monkeypatch: pytest.Monk
     issue = desk.card(desk.issue)
     assert labels(issue) == ["Work on it now", "Dismiss"]
     assert issue["work"]["action"] == {"event": {"name": "work", "context": {"thread": desk.issue}}}
-    assert issue["open"]["action"] == {"event": {"name": "open", "context": {"thread": desk.issue}}}
-    assert PULL_LINE in texts(desk.card("101"))
+    assert issue["title"]["action"] == {"event": {"name": "open", "context": {"thread": desk.issue}}}
+    assert "PR #7 · feat: clock · CI passed" in texts(desk.card("101"))
     assert labels(desk.card("101")) == []
-    assert [surface.id for surface in shown][:2] == ["compose", "plans"]
+    assert shown.surfaces[0].id == "compose"
 
 
 def test_work_on_it_again_starts_at_once_with_the_thread_and_the_card_says_so(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     desk = bench(monkeypatch, tmp_path, True)
-    assert labels(desk.card("101")) == [CHECK_LABEL, "Work on it again", "Dismiss"]
+    assert labels(desk.card("101")) == ["Retry", CHECK_LABEL, "Dismiss"]
     desk.press(("work", "101"))
 
     assert desk.pending() == ["101", desk.issue]
@@ -137,7 +147,7 @@ def test_work_on_it_again_starts_at_once_with_the_thread_and_the_card_says_so(
     assert NEEDS_OWNER in request.text
     assert desk.workbench.sessions.working_on("101")
     assert WORKING_NOTE in notes(desk.workbench.inbox, "101")
-    assert desk.card("101")["status"]["text"] == WORKING_NOTE
+    assert desk.card("101")["headline"]["text"] == WORKING_NOTE
     assert labels(desk.card("101")) == []
     assert desk.display.told == []
 
@@ -163,7 +173,7 @@ def test_done_queues_a_check_of_the_thread_and_the_card_says_checking(
     assert request.source == VERIFY and request.text.startswith(CHECK_AGAIN)
     assert NEEDS_OWNER in request.text
     assert desk.workbench.sessions.working_on("101")
-    assert desk.card("101")["status"]["text"] == CHECKING_NOTE
+    assert desk.card("101")["headline"]["text"] == CHECKING_NOTE
     assert labels(desk.card("101")) == [] and desk.display.told == []
 
 
@@ -180,8 +190,8 @@ def test_the_result_of_the_check_replaces_checking_on_the_card(monkeypatch: pyte
     sessions.step()
     desk.workbench.poll()
 
-    assert desk.card("101")["status"]["text"] == "✅ The disk has room again."
-    assert labels(desk.card("101")) == ["Work on it again", "Dismiss"]
+    assert desk.card("101")["headline"]["text"] == "✅ The disk has room again."
+    assert labels(desk.card("101")) == ["Dismiss", "Work on it again"]
 
 
 def test_a_double_press_queues_once_and_says_it_is_already_running(
@@ -202,7 +212,7 @@ def test_work_on_it_while_another_session_runs_queues_it_next(monkeypatch: pytes
 
     assert desk.pending() == [desk.issue, "101"]
     assert desk.display.told == [NEXT]
-    assert desk.card("101")["status"]["text"] == QUEUED_LINE
+    assert desk.card("101")["headline"]["text"] == QUEUED_LINE
 
 
 def test_a_usage_limit_keeps_the_pause_and_says_until_when(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -245,7 +255,7 @@ def test_dismiss_removes_the_card_and_its_thread(monkeypatch: pytest.MonkeyPatch
     desk = bench(monkeypatch, tmp_path, False)
     desk.press(("dismiss", desk.issue), ("work", desk.issue))
 
-    assert f"item-{desk.issue}" not in [surface.id for surface in desk.display.screen.board]
+    assert f"item-{desk.issue}" not in [surface.id for surface in desk.display.screen.board.surfaces]
     assert desk.issue not in desk.workbench.inbox.threads.known and desk.pending() == []
     assert desk.display.told == [GONE]
 
@@ -271,7 +281,7 @@ def test_deny_drops_the_proposal_and_tells_the_thread(monkeypatch: pytest.Monkey
     desk = bench(monkeypatch, tmp_path, False)
     desk.workbench.proposals.add(RETIRE)
     desk.workbench.poll()
-    assert desk.card("101")["decide_0"]["children"] == ["approve_0", "deny_0"]
+    assert desk.card("101")["actions"]["children"][:2] == ["approve_0", "deny_0"]
     assert desk.card("101")["deny_0"]["action"]["functionCall"]["args"] == {
         "url": decision_url(BACKEND, "deny_0a1b2c3d")
     }

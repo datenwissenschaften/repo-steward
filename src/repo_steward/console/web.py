@@ -28,8 +28,9 @@ PRODUCER_PREFIX = "producer-"
 STATIC = Path(__file__).with_name("static")
 # a strict policy: the page runs only its own bundled script and talks only to the steward
 POLICY = (
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
-    "manifest-src 'self'; worker-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
+    "connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; frame-ancestors 'none'; "
+    "base-uri 'none'"
 )
 HEADERS = [
     (b"content-security-policy", POLICY.encode()),
@@ -41,19 +42,29 @@ HEADERS = [
 ]
 
 
-# the configured colours override the console's neutral defaults, which its stylesheet defines
+FONT_PATH = "/theme/heading.woff2"
+FONT_FACE = '@font-face {{ font-family: "steward-heading"; src: url("{path}") format("woff2"); font-display: swap; }}\n'
+HEADING_FONT = '"steward-heading", ui-monospace, monospace'
+SCANLINES = {True: "block", False: "none"}
+
+
+# the configured look overrides the console's neutral defaults, which its stylesheet defines
 def theme_css(theme: Theme | None) -> str:
     if theme is None:
         return ""
-    colours = {
+    hooks = {
         "accent": theme.accent,
         "on-accent": theme.on_accent,
         "background": theme.background,
         "surface": theme.surface,
         "text": theme.text,
+        "scanlines": SCANLINES[theme.scanlines],
     }
-    shown = " ".join(f"--steward-{name}: {value};" for name, value in colours.items())
-    return f":root:root {{ color-scheme: {theme.scheme}; {shown} }}\n"
+    if theme.heading_font is not None:
+        hooks["heading-font"] = HEADING_FONT
+    shown = " ".join(f"--steward-{name}: {value};" for name, value in hooks.items())
+    face = "" if theme.heading_font is None else FONT_FACE.format(path=FONT_PATH)
+    return f"{face}:root:root {{ color-scheme: {theme.scheme}; {shown} }}\n"
 
 
 @dataclass(slots=True, frozen=True)
@@ -138,10 +149,17 @@ def owner_routes(parts: Parts) -> list[Route]:
     async def theme(request: Request) -> Response:
         return PlainTextResponse(theme_css(parts.console.theme), media_type="text/css")
 
+    async def font(request: Request) -> Response:
+        theme = parts.console.theme
+        if theme is None or theme.heading_font is None:
+            return Response(status_code=404)
+        return FileResponse(theme.heading_font, media_type="font/woff2")
+
     return [
         Route("/", home),
         Route("/login", parts.auth.login),
         Route("/theme.css", theme),
+        Route(FONT_PATH, font),
         Route("/auth/discord", parts.auth.callback),
         Route("/session", signed_in(parts, session)),
         Route("/stream", signed_in(parts, stream)),

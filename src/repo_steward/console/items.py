@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from repo_steward.interviews import Interview
 from repo_steward.proposals import ENABLE, Proposal
 from repo_steward.state import Note
 
@@ -9,10 +10,10 @@ PULL_OPEN = "pull_open"
 MERGED = "merged"
 OWNER = "owner"
 DONE = "done"
-WORK_LABELS = {WAITING: "Work on it now", OWNER: "Work on it again", DONE: "Work on it again"}
+# the phases in which the owner may start the work again or dismiss the thread
+WORKABLE = (WAITING, OWNER, DONE)
 APPROVE = "approve"
 DENY = "deny"
-REASON_LENGTH = 300
 
 
 @dataclass(slots=True, frozen=True)
@@ -37,12 +38,15 @@ class Status:
 @dataclass(slots=True, frozen=True)
 class Item:
     thread: str
+    alert: bool
+    opened: str
     status: Status
     title: str
     summary: str
     history: tuple[Note, ...]
     pull_requests: tuple[PullRequest, ...]
     proposals: tuple[Proposal, ...]
+    interview: Interview | None
 
 
 # the backend names its decisions as these components: approve_<id>, deny_<id> and enable_<commit>
@@ -54,8 +58,12 @@ def deny_button(proposal: Proposal) -> str:
     return f"{DENY}_{proposal.id}"
 
 
+# the question in one line; the proposal's reason is its why
 def asked(proposal: Proposal) -> str:
     if proposal.words[0] == ENABLE:
-        return f"🧑 Needs you: enable {proposal.reason} on {proposal.host}"
-    step = f"`{' '.join(proposal.words)}`, because {proposal.reason[:REASON_LENGTH]}"
-    return f"🧑 Needs you on {proposal.host}: {step}"
+        return f"🧑 Enable {proposal.reason} on {proposal.host}?"
+    return f"🧑 Run `{' '.join(proposal.words)}` on {proposal.host}?"
+
+
+def because(proposal: Proposal) -> str | None:
+    return None if proposal.words[0] == ENABLE else proposal.reason

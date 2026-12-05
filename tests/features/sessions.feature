@@ -9,6 +9,7 @@ Feature: Claude builds, Codex reviews
     Given Codex approves the commit
     When the steward works on the card
     Then a Claude session with the Bugsink tools gets the issue and the stack trace of its newest event
+    And the session can interview the owner in the card's thread and is told when to
     And Codex reviewed the commit
     And the pull request names the issue once
 

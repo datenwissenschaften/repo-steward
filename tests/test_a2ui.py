@@ -1,6 +1,7 @@
 import asyncio
 import json
 from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -13,19 +14,21 @@ from requests import Response
 
 from repo_steward.config import Theme
 from repo_steward.console import push, stream
-from repo_steward.console.a2ui import IDENTIFIER, Component, Message, Surface, created, text
-from repo_steward.console.cards import item_card, thread_view
-from repo_steward.console.display import Display
+from repo_steward.console.a2ui import IDENTIFIER, Component, Surface, created, text
+from repo_steward.console.cards import item_card
+from repo_steward.console.display import MAINTAINER, STATE, WORKING, Display, Entry, Listed, View
+from repo_steward.console.notes import thread_view
 from repo_steward.console.producers import Producers, Upload, card_of
 from repo_steward.console.push import Pusher, Subscription
 from repo_steward.console.report import Report, group_text
-from repo_steward.console.screens import backlog, compose, notice, plans
+from repo_steward.console.screens import backlog, compose, notice, plans, replies
 from repo_steward.console.shortcuts import Shortcuts, report_card
 from repo_steward.console.stream import changes, events
+from repo_steward.console.times import Moment
 from repo_steward.console.web import theme_css
 from repo_steward.proposals import Proposal
-from repo_steward.state import PlanWork
-from tests.test_console_scenarios import ARTICLE, DAILY, NEW_TEST, SUBSCRIPTION
+from repo_steward.state import Note, PlanWork
+from tests.test_console_scenarios import ARTICLE, DAILY, FONT, NEW_TEST, SUBSCRIPTION, ZONE
 from tests.test_lifecycle import OPEN, URL, item, maintainer
 from tests.test_workbench import BACKEND
 
@@ -38,23 +41,35 @@ def opened_form() -> tuple[list[Component], dict[str, Any]]:
     return shortcuts.compose_parts()
 
 
+MOMENT = Moment(datetime(2026, 12, 5, 9, 0, tzinfo=UTC), ZONE)
+
+
 def surfaces() -> list[Surface]:
     shown = item(False, False, maintainer("🔧 Working on it", f"Pull request: <{URL}>"), (OPEN,))
     asking = replace(shown, proposals=(ENABLE,))
-    work = PlanWork(False, None, "suite", "2. Media pipeline", None, None, 0, [])
+    working = PlanWork(
+        False, None, "suite", "2. Media pipeline: the clips, the stills and the music in one place", None, None, 0, []
+    )
+    paused = PlanWork(True, None, None, None, None, None, 0, [])
+    limited = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
+    said = [Note("Maintainer", "✅ The music-ab plan is finished.", "2026-12-05T08:00:00+00:00")]
     return [
-        compose([], {}),
-        compose(*opened_form()),
+        compose([], {}, False),
+        compose(*opened_form(), True),
         report_card(1, "Yesterday's numbers", [group_text(group) for group in Report.model_validate(DAILY).groups]),
-        plans(work, None, ["✅ The music-ab plan is finished."]),
-        backlog("Older open issues:\n- RETRO-SPEEDLAB-OPS-4: Relay down"),
+        *(surface for surface, _ in plans(working, limited, MOMENT)),
+        *(surface for surface, _ in plans(paused, None, MOMENT)),
+        backlog(
+            "🐞 2 older Bugsink issues stay open\nEach gets a card once it recurs.\n- RETRO-SPEEDLAB-OPS-4: Relay down"
+        )[0],
+        *(surface for surface, _ in replies(said, MOMENT)),
         notice("Queued next."),
-        item_card(asking, BACKEND),
-        thread_view(asking, BACKEND),
+        item_card(asking, BACKEND, MOMENT),
+        *thread_view(asking, BACKEND, MOMENT).surfaces,
     ]
 
 
-@pytest.mark.parametrize("surface", surfaces(), ids=lambda surface: surface.id)
+@pytest.mark.parametrize("surface", surfaces(), ids=lambda surface: f"{surface.id}-{len(surface.components)}")
 def test_every_surface_is_valid_a2ui_for_the_basic_catalog(surface: Surface) -> None:
     processor = MessageProcessor([BasicCatalog()])
 
@@ -101,35 +116,63 @@ def test_the_stream_creates_updates_and_deletes_only_what_changed() -> None:
     ]
 
 
-def streamed(display: Display, thread: str | None) -> list[Message]:
-    async def collected() -> list[Message]:
-        return [json.loads(event["data"]) async for event in events(display, Producers(Path("/nonexistent")), thread)]
+def streamed(display: Display, thread: str | None) -> list[dict[str, str]]:
+    async def collected() -> list[dict[str, str]]:
+        return [event async for event in events(display, Producers(Path("/nonexistent")), thread)]
 
     return asyncio.run(collected())
 
 
-def test_a_stream_sends_the_board_and_a_new_notice_once(monkeypatch: pytest.MonkeyPatch) -> None:
+def created_ids(sent: list[dict[str, str]]) -> list[str]:
+    return [json.loads(event["data"])["createSurface"]["surfaceId"] for event in sent if "event" not in event]
+
+
+def test_a_stream_sends_the_board_its_layout_and_a_new_notice_once(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(stream, "STREAM_SECONDS", 0.0)
     display = Display()
-    display.show((compose([], {}),), {"a1b2": Surface("thread-a1b2", (text("root", "hi", "body"),), {})})
+    thread = Surface("thread-a1b2", (text("root", "hi", "body"),), {})
+    listed = (Listed("a1b2", "Fix it", "🔧 Working on it", WORKING, "just now"),)
+    board = View((compose([], {}, False),), ())
+    display.show(board, {"a1b2": View((thread,), (Entry(thread.id, STATE, MAINTAINER),))}, listed)
     before = streamed(display, None)
     display.tell("Queued next.")
+    inside = streamed(display, "a1b2")
 
-    assert [message["createSurface"]["surfaceId"] for message in before] == ["compose"]
-    assert [message["createSurface"]["surfaceId"] for message in streamed(display, "a1b2")] == ["thread-a1b2"]
-    assert streamed(display, "ffffffff") == []
+    assert created_ids(before) == ["compose"]
+    assert json.loads(before[-1]["data"]) == {
+        "messages": [],
+        "threads": [
+            {"thread": "a1b2", "title": "Fix it", "headline": "🔧 Working on it", "section": WORKING, "ago": "just now"}
+        ],
+    }
+    assert created_ids(inside) == ["thread-a1b2"]
+    assert json.loads(inside[-1]["data"])["messages"] == [
+        {"surface": "thread-a1b2", "section": STATE, "author": MAINTAINER}
+    ]
+    assert created_ids(streamed(display, "ffffffff")) == []
 
 
-def test_a_theme_overrides_only_the_console_colours() -> None:
+def test_a_theme_overrides_only_the_console_hooks() -> None:
     theme = Theme(
-        scheme="dark", accent="#e6b85c", on_accent="#120f12", background="#120f12", surface="#1d171c", text="#fff8e8"
+        scheme="dark",
+        accent="#e6b85c",
+        on_accent="#120f12",
+        background="#120f12",
+        surface="#1d171c",
+        text="#fff8e8",
+        heading_font=None,
+        scanlines=False,
     )
+    themed = theme.model_copy(update={"heading_font": FONT, "scanlines": True})
 
     assert theme_css(None) == ""
     assert theme_css(theme) == (
         ":root:root { color-scheme: dark; --steward-accent: #e6b85c; --steward-on-accent: #120f12; "
-        "--steward-background: #120f12; --steward-surface: #1d171c; --steward-text: #fff8e8; }\n"
+        "--steward-background: #120f12; --steward-surface: #1d171c; --steward-text: #fff8e8; "
+        "--steward-scanlines: none; }\n"
     )
+    assert theme_css(themed).startswith('@font-face { font-family: "steward-heading"; src: url("/theme/heading.woff2")')
+    assert '--steward-heading-font: "steward-heading", ui-monospace, monospace;' in theme_css(themed)
 
 
 def test_an_expired_phone_is_dropped_and_a_failing_push_service_only_warns(

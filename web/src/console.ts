@@ -3,13 +3,16 @@ import type { ActionPayload } from "@a2ui/web_core";
 import { post, sessionInfo, type SessionInfo } from "./api";
 import { Connection, type Surfaces } from "./connection";
 import {
+  EMPTY_INDEX,
   OPEN,
   SENT_FIELDS,
   actionMessage,
   decidedOf,
+  isLocal,
   streamPath,
   threadHash,
   threadOf,
+  type Index,
 } from "./layout";
 import { knownSubscription, pushSupported, subscribe } from "./push";
 import { view } from "./view";
@@ -19,19 +22,24 @@ const NOTICE_SECONDS = 8;
 export class StewardConsole extends LitElement {
   static override properties = {
     surfaces: { state: true },
+    index: { state: true },
     thread: { state: true },
     noticed: { state: true },
     pushable: { state: true },
+    doneOpen: { state: true },
   };
 
   surfaces: Surfaces = [];
+  index: Index = EMPTY_INDEX;
   thread: string | null = threadOf(window.location.hash);
   noticed = false;
   pushable = false;
+  doneOpen = false;
   private session: SessionInfo | null = null;
   private hiding = 0;
   private readonly connection = new Connection({
     changed: (surfaces) => (this.surfaces = surfaces),
+    placed: (index) => (this.index = index),
     told: () => this.tell(),
     act: (action) => void this.act(action),
   });
@@ -53,6 +61,7 @@ export class StewardConsole extends LitElement {
   private route(): void {
     this.thread = threadOf(window.location.hash);
     this.connection.open(streamPath(this.thread));
+    window.scrollTo(0, 0);
   }
 
   private async decided(session: SessionInfo): Promise<void> {
@@ -67,11 +76,14 @@ export class StewardConsole extends LitElement {
   private async act(action: ActionPayload): Promise<void> {
     if (action.name === OPEN) {
       window.location.hash = threadHash(String(action.context["thread"]));
+    }
+    if (isLocal(action.name) || this.session === null) {
       return;
     }
-    if (this.session === null) {
-      return;
-    }
+    // a pressed button in a menu or under More closes it
+    this.querySelectorAll("dialog[open]").forEach((dialog) =>
+      (dialog as HTMLDialogElement).close(),
+    );
     await post("/actions", actionMessage(action), this.session.csrf);
     const field = SENT_FIELDS[action.name];
     const surface = this.connection.surface(action.surfaceId);
@@ -104,9 +116,12 @@ export class StewardConsole extends LitElement {
   override render(): TemplateResult {
     return view({
       surfaces: this.surfaces,
+      index: this.index,
       thread: this.thread,
       noticed: this.noticed,
       pushable: this.pushable,
+      doneOpen: this.doneOpen,
+      toggleDone: () => (this.doneOpen = !this.doneOpen),
       enablePush: () => void this.enablePush(),
       logout: () => void this.logout(),
     });

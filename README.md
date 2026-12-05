@@ -6,21 +6,24 @@
 
 **An AI maintainer that runs your repository, and you talk to it in your own console, installed on your phone.** You ask, it opens a pull request; it works your plans one pull request at a time, Claude Code builds, Codex reviews, and CI decides what merges.
 
-- **Your console, your phone.** The steward serves its own web console on your domain. Install it as an app from the browser, sign in with your Discord account, and every request, answer, approval and alert is one card. A push reaches your phone when a request is answered, an approval waits or something fails.
-- **You steer in one tap.** Each request gets its own thread and a card with *Work on it*, *Done, check again* and *Dismiss*. A reply in the thread continues the work.
+- **Your console, your phone.** The steward serves its own web console on your domain, a chat with your maintainer. Install it as an app from the browser and sign in with your Discord account. Every request, answer, approval and alert arrives as a short message, what needs you first, and a push reaches your phone when a request is answered, an approval waits or something fails.
+- **You steer in one tap.** Each request gets its own thread, and each message shows the one button you most likely press, such as *Approve* or *Retry*, with the rest in its menu. A reply in the thread continues the work.
+- **It asks before it guesses.** A running session can interview you on a product decision: a question with a few options, its recommendation first, answered in one tap while the session waits.
 - **Your plans move while you sleep.** Between requests it takes the next open step of your [Kanso](https://github.com/datenwissenschaften/kanso) implementation plans, one session and one pull request per step, through [`kanso-runner`](https://pypi.org/project/kanso-runner/).
 - **Nothing merges on one model's word.** Claude Code writes every change, Bugsink fixes included, and Codex reviews the exact commit against a JSON verdict schema. A rejected commit is dropped, and its reason goes back to the next session.
 - **CI decides.** It squash-merges only a green pull request whose head commit was approved. A red one is closed, and its failed steps' logs feed the retry. Pull requests that touch your owner paths, such as `.github/` or `deploy/`, wait for your merge.
 - **It respects your limits.** A Claude or Codex usage limit pauses the sessions until the reset. Quiet windows hold merges and plan sessions while other jobs run.
 - **Your other services use the same console.** A small API lets any service put a card in front of you and take your answer back, such as an article to publish or a video to post.
-- **One tap for what you ask often.** Shortcut buttons beside the New request box open a short form that becomes a request, or fetch a report from your backend, such as yesterday's numbers, as a card with green and red changes.
+- **One tap for what you ask often.** Shortcut chips above the input open a short form that becomes a request, or fetch a report from your backend as a card with green and red changes.
 - **Optional:** [Bugsink](https://www.bugsink.com) alerts become cards it fixes, and server repairs run through [`ops-gate`](https://pypi.org/project/ops-gate/): read verbs at once, destructive ones only after you approve them on your backend.
 
 The [documentation](https://docs.datenwissenschaften.com/repo-steward/) covers getting started, the maintainer loop, the console, the producer API and every configuration key.
 
+![The console in RetroSpeedLab's theme: an interview, an approval and an alert under Needs you, the threads on the left](https://raw.githubusercontent.com/datenwissenschaften/repo-steward/main/assets/console/retro-desktop-board.webp)
+
 ## Used in production by RetroSpeedLab
 
-[RetroSpeedLab](https://www.retrospeedlab.com) is a game studio run by AI agents ([suite](https://github.com/datenwissenschaften/retro-speedlab-suite)). Its maintainer is repo-steward: it keeps the search, the stream, the website and the lakehouse running, fixes Bugsink alerts and works the suite's plans, and its console runs at `steward.retrospeedlab.com`. Its real configuration is the worked example here: [`steward.yaml`](examples/retrospeedlab/steward.yaml) and the product brief [`brief.md`](examples/retrospeedlab/brief.md).
+[RetroSpeedLab](https://www.retrospeedlab.com) is a game studio run by AI agents ([suite](https://github.com/datenwissenschaften/retro-speedlab-suite)). Its maintainer is repo-steward: it keeps the search, the stream, the website and the lakehouse running, fixes Bugsink alerts and works the suite's plans, and its console runs at `steward.retrospeedlab.com`. Its real configuration, with the cabinet's brass-on-ink theme and pixel font, is the worked example here: [`steward.yaml`](examples/retrospeedlab/steward.yaml) and the product brief [`brief.md`](examples/retrospeedlab/brief.md).
 
 ```text
 owner    → console: "The HUD clock is too small on the stream"
@@ -81,15 +84,16 @@ repository:
   brief: docs/steward-brief.md      # what the product is and what matters most, in your words
   skills: null                      # or a folder of your product's own skills
 git: {name: Your steward, email: steward@your-domain.example}
-sessions: {model: opus, summary_model: haiku, minutes: 90, poll_seconds: 30, readable: []}
+sessions: {model: opus, summary_model: haiku, minutes: 90, poll_seconds: 30, readable: [], interview_minutes: 20}
 quiet: {starts: ["01:35"], minutes: 45}
 backend: {url: https://api.your-domain.example, record_runs: false}
 plans: {hold_url: null}
 console:
   url: https://steward.your-domain.example   # the console's public URL, also the OAuth redirect's origin
   owner: "${DISCORD_OWNER_ID}"               # the only Discord user who may sign in
-  theme: null                                # or {scheme: dark, accent, on_accent, background, surface, text}
-  shortcuts: []                              # buttons beside New request: forms and reports
+  theme: null                                # or colours, a heading font and scanlines (see the docs)
+  time_zone: Europe/Berlin                   # the times the console shows
+  shortcuts: []                              # chips above the input: forms and reports
 bugsink: null                       # or {url, team, server_projects}
 ops: null                           # or {table: deploy/ops/verbs.toml}
 ```
@@ -127,6 +131,8 @@ RetroSpeedLab's backend implements it in its suite, in `src/retrospeedlab/backen
 | `DELETE /api/cards/{card}` | takes the card away |
 | `GET /api/actions?wait=20` | long-polls the owner's actions on your cards: `[{id, card, action}]` |
 | `DELETE /api/actions/{id}` | marks an action as handled |
+
+**Upgrading from 0.3.** Add `interview_minutes` to `sessions:` and `time_zone` to `console:`; a `theme` also takes `heading_font` and `scanlines`.
 
 **Upgrading from 0.2.** Add `shortcuts: []` to `console:`, or your shortcuts.
 

@@ -5,15 +5,17 @@ from claude_agent_sdk import ClaudeAgentOptions
 from loguru import logger
 
 from repo_steward.agent import work
-from repo_steward.console.brief import MESSAGE_LENGTH
 from repo_steward.issues import Issue, plain_summary
 from repo_steward.limits import UsageLimit
+from repo_steward.prompt import CONSOLE
 from repo_steward.sessions import Sessions
 
 SUMMARY_MINUTES = 2
-PROMPT = """Summarise this Bugsink issue for the owner, who reads it on a phone. First line: what broke and where, in
-one short sentence. Then at most two short bullets: how often and since when, and the likely cause only if the event
-shows it. Plain words, no narration, no paths, at most {limit} characters. Answer with the summary only.
+PROMPT = """Summarise this Bugsink issue for the owner's console. The first line says what broke and where, the line
+of why says how often and since when, and the likely cause follows only if the event shows it. Answer with the
+summary only.
+
+{console}
 
 Issue {short_id} in {project}, level {level}: {title}
 {events} events, first seen {first_seen}, last seen {last_seen}.
@@ -31,7 +33,7 @@ class Summaries:
         if datetime.now(UTC) < self.sessions.paused_until:
             return plain_summary(issue)
         prompt = PROMPT.format(
-            limit=MESSAGE_LENGTH,
+            console=CONSOLE.read_text(encoding="utf-8"),
             short_id=issue.short_id,
             project=issue.project,
             level=issue.level,

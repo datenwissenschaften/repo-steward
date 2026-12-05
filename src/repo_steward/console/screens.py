@@ -1,63 +1,77 @@
 from datetime import datetime
 from typing import Any
 
-from repo_steward.console.a2ui import Component, Surface, bound, card, column, event_button, field, row, text
-from repo_steward.console.cards import body
-from repo_steward.state import PlanWork
+from repo_steward.console.a2ui import Component, Surface, bound, event_button, field, menu, row, text
+from repo_steward.console.brief import headline_of
+from repo_steward.console.display import DONE, MAINTAINER, NEEDS, REPLIES, WORKING, Entry
+from repo_steward.console.messages import actions, body, said, told
+from repo_steward.console.times import Moment
+from repo_steward.state import Note, PlanWork
 
 COMPOSE = "compose"
-PLANS = "plans"
+PLAN = "plan"
+LIMIT = "limit"
 BACKLOG = "backlog"
 NOTICE = "notice"
+SAID = "said-{index}"
 DRAFT = "/draft"
 PAUSE = "pause plans"
 RESUME = "resume plans"
-LIMITED = "⏸️ Sessions pause for the usage limit until {until:%d %b %H:%M} UTC."
-IDLE = "No plan step is open right now."
-HELD = "⏸️ Plans are paused until you resume them."
-WORKING = "📋 **{plan}**: {step}"
-STOPPED = "Stopped after two failures: {names}. Send `work on <name>` to retry one."
+PAUSED = "⏸️ Plans are paused."
+WORKING_PLAN = "📋 {plan}: {step}"
+LIMITED = "⏸️ Sessions wait for the usage limit"
+LIMITED_WHY = "They start again at {until}."
+
+Message = tuple[Surface, Entry]
 
 
-# the shortcuts and an open form join the New request card, with the form's own data beside the draft
-def compose(shortcuts: list[Component], data: dict[str, Any]) -> Surface:
+# the input at the bottom of the conversation: the shortcut chips and an open form above it, plan commands in its menu
+def compose(shortcuts: list[Component], data: dict[str, Any], paused: bool) -> Surface:
     send = event_button("send", "Send", "primary", "ask", {"text": bound(DRAFT)})
-    parts = [
-        text("heading", "**New request**", "body"),
-        field("draft", "What should the steward do?", DRAFT, "longText"),
-        row("actions", ["send"]),
-        *send,
-        *shortcuts,
+    command = RESUME if paused else PAUSE
+    toggle = menu([event_button(command.split()[0], command.capitalize(), "borderless", "command", {"text": command})])
+    composer = [
+        row("composer", ["draft", "send", toggle[0]["id"]]),
+        field("draft", "Ask the maintainer", DRAFT, "longText"),
     ]
-    return Surface(COMPOSE, tuple(body(parts)), {"draft": "", **data})
+    return Surface(COMPOSE, tuple(body([*shortcuts, *composer, *send, *toggle])), {"draft": "", **data})
 
 
-def plan_lines(work: PlanWork, limited: datetime | None) -> list[str]:
-    lines = [HELD if work.paused else IDLE if work.plan is None else WORKING.format(plan=work.plan, step=step_of(work))]
-    if work.stopped:
-        lines.append(STOPPED.format(names=", ".join(work.stopped)))
-    if limited is not None:
-        lines.append(LIMITED.format(until=limited))
-    return lines
+def message(id: str, parts: list[Component], section: str) -> Message:
+    return Surface(id, tuple(body(parts)), {}), Entry(id, section, MAINTAINER)
 
 
 def step_of(work: PlanWork) -> str:
     return "" if work.step is None else work.step.splitlines()[0]
 
 
-def plans(work: PlanWork, limited: datetime | None, notices: list[str]) -> Surface:
-    lines = [text(f"line_{index}", line, "body") for index, line in enumerate(plan_lines(work, limited))]
-    said = [text(f"notice_{index}", notice, "caption") for index, notice in enumerate(reversed(notices))]
-    command = RESUME if work.paused else PAUSE
-    toggle = event_button("toggle", command.capitalize(), "default", "command", {"text": command})
-    children = ["heading", *(part["id"] for part in [*lines, *said]), "actions"]
-    parts = [card("root", "body"), column("body", children), text("heading", "**Plans**", "body"), *lines, *said]
-    return Surface(PLANS, tuple([*parts, row("actions", ["toggle"]), *toggle]), {})
+# plan news as messages: paused plans wait for the owner, a working step and a usage limit run on their own
+def plans(work: PlanWork, limited: datetime | None, moment: Moment) -> list[Message]:
+    found: list[Message] = []
+    if work.paused:
+        resume = event_button("resume", "Resume plans", "primary", "command", {"text": RESUME})
+        found.append(message(PLAN, [*told(PAUSED, None, None), *actions([resume], [])], NEEDS))
+    elif work.plan is not None:
+        line = WORKING_PLAN.format(plan=work.plan, step=step_of(work))
+        headline = headline_of(line)
+        whole = None if headline == line and work.step == step_of(work) else work.step
+        found.append(message(PLAN, told(headline, None, whole), WORKING))
+    if limited is not None:
+        found.append(message(LIMIT, told(LIMITED, LIMITED_WHY.format(until=moment.until(limited)), None), WORKING))
+    return found
 
 
-def backlog(listed: str) -> Surface:
-    return Surface(BACKLOG, (card("root", "listed"), text("listed", listed, "body")), {})
+def backlog(listed: str) -> Message:
+    return message(BACKLOG, said(listed), DONE)
 
 
-def notice(told: str) -> Surface:
-    return Surface(NOTICE, (text("root", told, "body"),), {})
+# the steward's short answers, such as a command's, oldest first above the input
+def replies(notices: list[Note], moment: Moment) -> list[Message]:
+    return [
+        message(SAID.format(index=index), [text("meta", moment.ago(kept.at), "caption"), *said(kept.text)], REPLIES)
+        for index, kept in enumerate(notices)
+    ]
+
+
+def notice(said_text: str) -> Surface:
+    return Surface(NOTICE, (text("root", said_text, "body"),), {})

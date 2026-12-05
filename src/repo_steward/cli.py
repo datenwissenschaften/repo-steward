@@ -1,5 +1,6 @@
 import fcntl
 from collections.abc import Callable
+from datetime import timedelta
 from functools import partial
 from pathlib import Path
 from typing import Annotated
@@ -25,6 +26,7 @@ from repo_steward.environment import BACKEND_KEY, GITHUB_TOKEN, LOG_LEVEL, VAPID
 from repo_steward.followups import Outcome
 from repo_steward.github import MAIN
 from repo_steward.inbox import Inbox
+from repo_steward.interviews import Interviews
 from repo_steward.issues import IssueBoard, code_issue
 from repo_steward.limits import UsageLimit
 from repo_steward.loop import Loop, listen
@@ -132,11 +134,12 @@ def inbox(config: ConfigFile) -> None:
     plans: Plans
     issues: IssueBoard | None
     owner_inbox = Inbox(WORKSPACE, lambda text: plans.command(text), pusher)
+    interviews = Interviews(loop.call, owner_inbox.threads, timedelta(minutes=settings.sessions.interview_minutes))
     server = () if settings.bugsink is None else settings.bugsink.server_projects
 
     def handle(request: Request) -> Outcome | None:
         issue = None if issues is None else code_issue(issues.shown, server, request)
-        where = Where(request.thread, told(loop, owner_inbox, request.thread))
+        where = Where(request.thread, told(loop, owner_inbox, request.thread), interviews)
         return maintain(settings, request.text, where, issue)
 
     def resolve(thread: str) -> None:
@@ -150,7 +153,9 @@ def inbox(config: ConfigFile) -> None:
     read = partial(plan_texts, settings, token)
     plans = Plans(sessions, settings.repository, settings.quiet, token, read, start, held(settings))
     shortcuts = Shortcuts(settings.console.shortcuts, httpx.HTTPTransport())
-    workbench = Workbench(owner_inbox, sessions, issues, proposals, display, (token, settings.backend.url), shortcuts)
+    where = (token, settings.backend.url)
+    zone = settings.console.time_zone
+    workbench = Workbench(owner_inbox, sessions, issues, proposals, display, where, shortcuts, zone, interviews)
     approved, ops_steps = server_steps(settings, token, owner_inbox, proposals, loop)
     actions = Actions(workbench, proposals, (approved, partial(deny, proposals, owner_inbox.threads)))
     table = None if settings.ops is None else settings.ops.table

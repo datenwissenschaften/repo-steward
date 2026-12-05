@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from repo_steward.console.lifecycle import DONE_MARK, OPENED_NOTE, OWNER_NOTE, REASON_LENGTH, RETRY_NOTE
+from repo_steward.console.lifecycle import DONE_MARK, OPENED_NOTE, OWNER_NOTE, RETRY_NOTE
 from repo_steward.state import VERIFY, Request
 from repo_steward.threads import Threads
 
@@ -43,11 +43,10 @@ class Followups:
 
     # shortcut: the retried threads are kept in memory, so a restart allows one more automatic retry
     def retry(self, thread: str, reason: str) -> None:
-        shown = reason[:REASON_LENGTH]
         if thread in self.retried:
             self.retried.discard(thread)
-            self.threads.note(thread, OWNER_NOTE.format(reason=TWICE.format(reason=shown)))
+            self.threads.note(thread, OWNER_NOTE.format(reason=TWICE.format(reason=reason)))
             return
         self.retried.add(thread)
-        self.threads.note(thread, RETRY_NOTE.format(reason=shown))
+        self.threads.note(thread, RETRY_NOTE.format(reason=reason))
         self.resume(thread, AGAIN.format(reason=reason))

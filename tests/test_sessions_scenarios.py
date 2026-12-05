@@ -1,3 +1,5 @@
+from datetime import timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -7,8 +9,13 @@ from pytest_bdd import given, scenarios, then, when
 from repo_steward import codex, maintain
 from repo_steward.bugsink import ALLOWED_TOOLS, Bugsink
 from repo_steward.config import Config
+from repo_steward.interviews import ALLOWED_TOOLS as INTERVIEW_TOOLS
+from repo_steward.interviews import Interviews
+from repo_steward.prompt import INTERVIEW, section
 from repo_steward.repos import Repo
 from repo_steward.reviews import APPROVED, Verdict
+from repo_steward.threads import Threads
+from tests.conftest import run_now
 from tests.test_maintain import SUITE
 
 scenarios("sessions.feature")
@@ -55,7 +62,7 @@ def card(desk: Desk) -> None:
     monkeypatch.setattr(maintain, "secret", lambda name: "token")
     monkeypatch.setattr(maintain, "bugsink_of", lambda config: bugsink)
     monkeypatch.setattr(maintain, "synced", lambda config, token: SUITE)
-    monkeypatch.setattr(maintain, "render", lambda config, repo, token, message, report: "The owner's request.")
+    monkeypatch.setattr(maintain, "render", asked_of)
     monkeypatch.setattr(maintain, "work", work)
     monkeypatch.setattr(maintain, "changed", lambda repo, branch: True)
     monkeypatch.setattr(maintain, "read_as_agent", lambda path: "Fixed the unknown button.")
@@ -72,6 +79,10 @@ def reviewing(desk: Desk, approved: bool) -> None:
     desk["monkeypatch"].setattr(codex, "review", review)
 
 
+def asked_of(config: Config, repo: Repo, token: str, message: str | None, report: Path, interviewing: bool) -> str:
+    return "The owner's request." + section(INTERVIEW, interviewing)
+
+
 @given("Codex approves the commit")
 def approves(desk: Desk) -> None:
     reviewing(desk, True)
@@ -85,7 +96,7 @@ def rejects(desk: Desk) -> None:
 @when("the steward works on the card")
 def works(desk: Desk) -> None:
     said: list[str] = []
-    where = maintain.Where("700", said.append)
+    where = maintain.Where("700", said.append, Interviews(run_now, Threads({}, print, print), timedelta(minutes=1)))
     desk["outcome"] = maintain.session(desk["config"], "2026-12-04T0100", "ValueError: unknown button", where, ISSUE)
 
 
@@ -94,6 +105,13 @@ def claude_session(desk: Desk) -> None:
     [(prompt, options)] = desk["asked"]
     assert prompt.startswith("The owner's request.") and ISSUE in prompt and TRACE in prompt
     assert set(ALLOWED_TOOLS) <= set(options.allowed_tools)
+
+
+@then("the session can interview the owner in the card's thread and is told when to")
+def interviews_owner(desk: Desk) -> None:
+    [(prompt, options)] = desk["asked"]
+    assert set(INTERVIEW_TOOLS) <= set(options.allowed_tools) and "owner" in options.mcp_servers
+    assert "## Interviews" in prompt and "never for routine work" in prompt.lower()
 
 
 @then("Codex reviewed the commit")

@@ -56,7 +56,7 @@ repository:
   brief: deploy/maintainer/brief.md
   skills: null
 git: {name: Speedlab maintainer, email: "${STEWARD_GIT_EMAIL}"}
-sessions: {model: opus, summary_model: haiku, minutes: 90, poll_seconds: 30, readable: []}
+sessions: {model: opus, summary_model: haiku, minutes: 90, poll_seconds: 30, readable: [], interview_minutes: 20}
 quiet: {starts: [], minutes: 0}
 backend: {url: https://api.retrospeedlab.com, record_runs: false}
 plans: {hold_url: null}
@@ -64,6 +64,7 @@ console:
   url: https://steward.retrospeedlab.com
   owner: "${DISCORD_OWNER_ID}"
   theme: null
+  time_zone: Africa/Johannesburg
   shortcuts: []
 bugsink: null
 ops: null
