@@ -1,0 +1,1564 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="An AI maintainer that runs your repository: you talk to it in your own console on your phone, it works your plans one pull request at a time, Claude builds, CI decides.">
+      
+      
+      
+        <link rel="canonical" href="https://docs.datenwissenschaften.com/repo-steward/reference/">
+      
+      
+      
+      
+        <link rel="prev" href="../producer-api/">
+      
+      
+        <link rel="next" href="../retrospeedlab/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.5">
+    
+    
+      
+        <title>Configuration reference - repo-steward</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.5cb9f1ba.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="repo-steward" class="md-header__button md-logo" aria-label="repo-steward" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            repo-steward
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Configuration reference
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/datenwissenschaften/repo-steward" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    datenwissenschaften/repo-steward
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="repo-steward" class="md-nav__button md-logo" aria-label="repo-steward" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    repo-steward
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/datenwissenschaften/repo-steward" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    datenwissenschaften/repo-steward
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../maintainer-loop/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The maintainer loop
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../console/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The console
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../producer-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Producer API
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Configuration reference
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Configuration reference
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Commands
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-config-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The config file
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The config file">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>repository</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#git" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>git</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sessions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>sessions</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#quiet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>quiet</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#backend" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>backend</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#plans" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>plans</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#console" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>console</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bugsink-or-null" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>bugsink</code> (or <code>null</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ops-or-null" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>ops</code> (or <code>null</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#environment" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Environment
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#backend_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Backend
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#container" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Container
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../retrospeedlab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  In production at RetroSpeedLab
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/datenwissenschaften/repo-steward/blob/main/CHANGELOG.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changelog
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/datenwissenschaften/repo-steward/blob/main/SECURITY.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/datenwissenschaften/repo-steward/blob/main/CONTRIBUTING.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#commands" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Commands
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-config-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The config file
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The config file">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#repository" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>repository</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#git" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>git</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sessions" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>sessions</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#quiet" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>quiet</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#backend" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>backend</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#plans" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>plans</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#console" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>console</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bugsink-or-null" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>bugsink</code> (or <code>null</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ops-or-null" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>ops</code> (or <code>null</code>)
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#environment" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Environment
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#backend_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Backend
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#container" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Container
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+  
+
+
+<h1 id="configuration-reference">Configuration reference<a class="headerlink" href="#configuration-reference" title="Permanent link">&para;</a></h1>
+<h2 id="commands">Commands<a class="headerlink" href="#commands" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>repo-steward inbox</code></td>
+<td>Runs the steward: the console on port 8000, the alerts, the plans, the sessions and the merges</td>
+</tr>
+<tr>
+<td><code>repo-steward run</code></td>
+<td>Runs one session on the most important work of the repository, for a cron; a usage limit skips it</td>
+</tr>
+<tr>
+<td><code>repo-steward ask --message "…"</code></td>
+<td>Runs one session on a request</td>
+</tr>
+</tbody>
+</table>
+<p>Each takes <code>--config &lt;file&gt;</code>, or reads the path from <code>REPO_STEWARD_CONFIG</code>.</p>
+<h2 id="the-config-file">The config file<a class="headerlink" href="#the-config-file" title="Permanent link">&para;</a></h2>
+<p>One YAML file, validated once at start. Every key below is required: there are no defaults, an unknown key is refused, and a section marked <em>or <code>null</code></em> is written as <code>null</code> to turn it off. <code>${NAME}</code> anywhere in a string is replaced with the environment variable <code>NAME</code>, and a name the environment does not set stops the steward.</p>
+<h3 id="repository"><code>repository</code><a class="headerlink" href="#repository" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td><code>owner/repo</code></td>
+<td>The GitHub repository the steward maintains</td>
+</tr>
+<tr>
+<td><code>owner</code></td>
+<td>string</td>
+<td>A GitHub login: its open issues with <code>issue_label</code> become instructions every session reads first</td>
+</tr>
+<tr>
+<td><code>issue_label</code></td>
+<td>string</td>
+<td>The label that marks those issues, for example <code>maintainer</code></td>
+</tr>
+<tr>
+<td><code>branch_prefix</code></td>
+<td>string ending in <code>/</code></td>
+<td>The prefix of the steward's branches, for example <code>maintainer/</code>. The merge gate only looks at pull requests from these branches</td>
+</tr>
+<tr>
+<td><code>owner_paths</code></td>
+<td>list, at least one</td>
+<td>Path prefixes, such as <code>.github/</code> or <code>deploy/</code>: a pull request that touches one waits for your merge</td>
+</tr>
+<tr>
+<td><code>rules</code></td>
+<td>path</td>
+<td>The rules file on <code>main</code>, usually <code>AGENTS.md</code>. Its <code>## Checks</code> section lists every command in backticks that a commit must pass</td>
+</tr>
+<tr>
+<td><code>brief</code></td>
+<td>path</td>
+<td>The product brief in the repository: what the product is, its signals, and what matters most</td>
+</tr>
+<tr>
+<td><code>skills</code></td>
+<td>path or <code>null</code></td>
+<td>A folder in the repository with your product's own skills, installed next to the shipped ones</td>
+</tr>
+</tbody>
+</table>
+<h3 id="git"><code>git</code><a class="headerlink" href="#git" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>string</td>
+<td>The author and committer name of the steward's commits</td>
+</tr>
+<tr>
+<td><code>email</code></td>
+<td>string</td>
+<td>Their email</td>
+</tr>
+</tbody>
+</table>
+<h3 id="sessions"><code>sessions</code><a class="headerlink" href="#sessions" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>model</code></td>
+<td>string</td>
+<td>The Claude model of the sessions, for example <code>opus</code></td>
+</tr>
+<tr>
+<td><code>summary_model</code></td>
+<td>string</td>
+<td>The model that summarises Bugsink issues for their cards, for example <code>haiku</code></td>
+</tr>
+<tr>
+<td><code>minutes</code></td>
+<td>integer &gt; 0</td>
+<td>How long one session may take</td>
+</tr>
+<tr>
+<td><code>poll_seconds</code></td>
+<td>integer &gt; 0</td>
+<td>How long the steward waits for the console between two rounds of polls</td>
+</tr>
+<tr>
+<td><code>readable</code></td>
+<td>list of paths</td>
+<td>Folders in the container the sessions may read in addition to the checkout, for example mounted logs; <code>[]</code> for none</td>
+</tr>
+<tr>
+<td><code>interview_minutes</code></td>
+<td>integer &gt; 0</td>
+<td>How long a session waits for your answers to an <a href="../console/#interviews">interview</a> before it goes on with its recommendation</td>
+</tr>
+</tbody>
+</table>
+<h3 id="quiet"><code>quiet</code><a class="headerlink" href="#quiet" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>starts</code></td>
+<td>list of quoted times</td>
+<td>Daily starts of the quiet windows in UTC, such as <code>["01:35"]</code>; <code>[]</code> for none. Quote them: YAML reads an unquoted <code>1:35</code> as a number</td>
+</tr>
+<tr>
+<td><code>minutes</code></td>
+<td>integer ≥ 0</td>
+<td>How long each window lasts. No merge and no plan session starts inside one</td>
+</tr>
+</tbody>
+</table>
+<h3 id="backend"><code>backend</code><a class="headerlink" href="#backend" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>url</code></td>
+<td>URL</td>
+<td>Your backend, which holds the approver's key (see <a href="#backend">Backend</a>)</td>
+</tr>
+<tr>
+<td><code>record_runs</code></td>
+<td>boolean</td>
+<td><code>true</code> sends each session's statistics to the backend</td>
+</tr>
+</tbody>
+</table>
+<h3 id="plans"><code>plans</code><a class="headerlink" href="#plans" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hold_url</code></td>
+<td>URL or <code>null</code></td>
+<td>A switch on your backend asked before each plan session; while it answers <code>{"paused": true}</code>, plans wait</td>
+</tr>
+</tbody>
+</table>
+<h3 id="console"><code>console</code><a class="headerlink" href="#console" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>url</code></td>
+<td><code>https://host[:port]</code></td>
+<td>The console's public URL, without a path or a trailing slash. It is the OAuth redirect's origin, the only <code>Origin</code> actions are accepted from, and the Web Push contact</td>
+</tr>
+<tr>
+<td><code>owner</code></td>
+<td>digits</td>
+<td>The Discord user id of the only person who may sign in, usually <code>"${DISCORD_OWNER_ID}"</code></td>
+</tr>
+<tr>
+<td><code>theme</code></td>
+<td>object or <code>null</code></td>
+<td>The console's colours, heading font and scanlines; <code>null</code> keeps the neutral look</td>
+</tr>
+<tr>
+<td><code>time_zone</code></td>
+<td>IANA name</td>
+<td>The zone the console shows its times in, such as <code>Africa/Johannesburg</code></td>
+</tr>
+<tr>
+<td><code>shortcuts</code></td>
+<td>list</td>
+<td>The chips above the input, forms and reports (see <a href="../console/#shortcuts">Shortcuts</a>); <code>[]</code> for none</td>
+</tr>
+</tbody>
+</table>
+<p><code>console.theme</code>, when set:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>scheme</code></td>
+<td><code>light</code> or <code>dark</code></td>
+<td>The colour scheme</td>
+</tr>
+<tr>
+<td><code>accent</code>, <code>on_accent</code></td>
+<td><code>#rrggbb</code></td>
+<td>Buttons and links, and the text on them</td>
+</tr>
+<tr>
+<td><code>background</code>, <code>surface</code>, <code>text</code></td>
+<td><code>#rrggbb</code></td>
+<td>The page, the messages and the text</td>
+</tr>
+<tr>
+<td><code>heading_font</code></td>
+<td>path or <code>null</code></td>
+<td>A <code>.woff2</code> file, relative to the config file, for headings, titles and buttons; the steward serves it itself. <code>null</code> keeps the body font</td>
+</tr>
+<tr>
+<td><code>scanlines</code></td>
+<td>boolean</td>
+<td><code>true</code> lays faint CRT scanlines over the page</td>
+</tr>
+</tbody>
+</table>
+<p>Each entry of <code>console.shortcuts</code> is a form or a report:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kind</code></td>
+<td><code>form</code> or <code>report</code></td>
+<td>What the button does</td>
+</tr>
+<tr>
+<td><code>label</code></td>
+<td>string</td>
+<td>The button's text and the title of its form or card</td>
+</tr>
+<tr>
+<td><code>fields</code></td>
+<td>list, a form's</td>
+<td>The form's fields, at least one, each with <code>kind</code> (<code>text</code>, <code>long_text</code> or <code>choice</code>), <code>name</code> (lowercase letters, digits and <code>_</code>, not <code>shortcut</code>, unique in the form) and <code>label</code>; a <code>choice</code> also lists its <code>options</code></td>
+</tr>
+<tr>
+<td><code>request</code></td>
+<td>string, a form's</td>
+<td>The request a sent form opens a thread with; <code>{name}</code> stands for a field's answer, and a name the form lacks stops the steward</td>
+</tr>
+<tr>
+<td><code>url</code></td>
+<td><code>https://…</code>, a report's</td>
+<td>Where the report's JSON comes from</td>
+</tr>
+<tr>
+<td><code>key_env</code></td>
+<td>variable name, a report's</td>
+<td>The environment variable whose value is sent as the bearer key; a variable that is not set stops the steward</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><span class="nt">console</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">shortcuts</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">report</span>
+<span class="w">      </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Weekly numbers</span>
+<span class="w">      </span><span class="nt">url</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://api.example.com/numbers/weekly</span>
+<span class="w">      </span><span class="nt">key_env</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">NUMBERS_API_KEY</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">form</span>
+<span class="w">      </span><span class="nt">label</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">New A/B test</span>
+<span class="w">      </span><span class="nt">fields</span><span class="p">:</span>
+<span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="nv">long_text</span><span class="p p-Indicator">,</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">what</span><span class="p p-Indicator">,</span><span class="nt"> label</span><span class="p">:</span><span class="w"> </span><span class="nv">What to test</span><span class="p p-Indicator">}</span>
+<span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="nv">text</span><span class="p p-Indicator">,</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">a</span><span class="p p-Indicator">,</span><span class="nt"> label</span><span class="p">:</span><span class="w"> </span><span class="nv">Variant A</span><span class="p p-Indicator">}</span>
+<span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="nv">text</span><span class="p p-Indicator">,</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">b</span><span class="p p-Indicator">,</span><span class="nt"> label</span><span class="p">:</span><span class="w"> </span><span class="nv">Variant B</span><span class="p p-Indicator">}</span>
+<span class="w">        </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="nv">choice</span><span class="p p-Indicator">,</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">goal</span><span class="p p-Indicator">,</span><span class="nt"> label</span><span class="p">:</span><span class="w"> </span><span class="nv">The goal</span><span class="p p-Indicator">,</span><span class="nt"> options</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">click</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">play</span><span class="p p-Indicator">]}</span>
+<span class="w">      </span><span class="nt">request</span><span class="p">:</span><span class="w"> </span><span class="s">"Add</span><span class="nv"> </span><span class="s">the</span><span class="nv"> </span><span class="s">A/B</span><span class="nv"> </span><span class="s">test</span><span class="nv"> </span><span class="s">{what}:</span><span class="nv"> </span><span class="s">{a}</span><span class="nv"> </span><span class="s">against</span><span class="nv"> </span><span class="s">{b},</span><span class="nv"> </span><span class="s">judged</span><span class="nv"> </span><span class="s">by</span><span class="nv"> </span><span class="s">{goal},</span><span class="nv"> </span><span class="s">as</span><span class="nv"> </span><span class="s">a</span><span class="nv"> </span><span class="s">pull</span><span class="nv"> </span><span class="s">request."</span>
+</code></pre></div>
+<h3 id="bugsink-or-null"><code>bugsink</code> (or <code>null</code>)<a class="headerlink" href="#bugsink-or-null" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>url</code></td>
+<td>URL</td>
+<td>The base URL of your Bugsink's API</td>
+</tr>
+<tr>
+<td><code>team</code></td>
+<td>string</td>
+<td>The Bugsink team that projects a session creates belong to</td>
+</tr>
+<tr>
+<td><code>server_projects</code></td>
+<td>list</td>
+<td>Prefixes of issue short ids, such as <code>RETRO-SPEEDLAB-OPS-</code>, whose cause is on a server: their session gets no stack trace and its pull request does not name them, and their cards go when the signal clears</td>
+</tr>
+</tbody>
+</table>
+<h3 id="ops-or-null"><code>ops</code> (or <code>null</code>)<a class="headerlink" href="#ops-or-null" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>table</code></td>
+<td>path</td>
+<td>The <a href="https://github.com/datenwissenschaften/ops-gate">ops-gate</a> verb table in the repository, read from <code>main</code>, for example <code>deploy/ops/verbs.toml</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="environment">Environment<a class="headerlink" href="#environment" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Needed</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>REPO_STEWARD_CONFIG</code></td>
+<td>Unless <code>--config</code> is given</td>
+<td>The path of the config file</td>
+</tr>
+<tr>
+<td><code>GITHUB_TOKEN</code></td>
+<td>Always</td>
+<td>Pushes the checked branches, opens, merges and closes pull requests, reads issues and CI runs</td>
+</tr>
+<tr>
+<td><code>CLAUDE_CODE_OAUTH_TOKEN</code></td>
+<td>Always</td>
+<td>Claude Code's sessions, passed through to the <code>agent</code> user</td>
+</tr>
+<tr>
+<td><code>DISCORD_CLIENT_ID</code>, <code>DISCORD_CLIENT_SECRET</code></td>
+<td><code>inbox</code></td>
+<td>The Discord OAuth2 application, with the redirect <code>{console.url}/auth/discord</code>; no bot</td>
+</tr>
+<tr>
+<td><code>CONSOLE_SESSION_SECRET</code></td>
+<td><code>inbox</code></td>
+<td>Signs the session and sign-in cookies</td>
+</tr>
+<tr>
+<td><code>VAPID_PRIVATE_KEY</code></td>
+<td><code>inbox</code></td>
+<td>Web Push: the raw P-256 private key in base64url, as <code>npx web-push generate-vapid-keys</code> prints it</td>
+</tr>
+<tr>
+<td><code>CONSOLE_API_KEY</code></td>
+<td><code>inbox</code></td>
+<td>The key other services send to the <a href="../producer-api/">producer API</a></td>
+</tr>
+<tr>
+<td><code>BACKEND_API_KEY</code></td>
+<td>With <code>ops</code>, <code>record_runs: true</code> or a <code>hold_url</code></td>
+<td>Sent as <code>X-API-Key</code> on every call to the backend</td>
+</tr>
+<tr>
+<td><code>BUGSINK_API_TOKEN</code></td>
+<td>With <code>bugsink</code></td>
+<td>Reads and resolves Bugsink issues</td>
+</tr>
+<tr>
+<td><code>BUGSINK_DSN</code></td>
+<td>Optional</td>
+<td>Reports the steward's own errors to Bugsink or Sentry, with every secret scrubbed</td>
+</tr>
+</tbody>
+</table>
+<p>Any other variable is read only where the config names it with <code>${NAME}</code>, such as <code>DISCORD_OWNER_ID</code>.</p>
+<h2 id="backend_1">Backend<a class="headerlink" href="#backend_1" title="Permanent link">&para;</a></h2>
+<p>The backend holds the approver's signing key, so the steward needs a small one you host. The steward sends <code>X-API-Key: $BACKEND_API_KEY</code> with each call:</p>
+<table>
+<thead>
+<tr>
+<th>Call</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /maintainer/ops-proposals</code></td>
+<td>A destructive step a session proposes: <code>{id, host, words}</code></td>
+</tr>
+<tr>
+<td><code>GET /maintainer/decisions/{component}</code></td>
+<td>Opened by your browser, not the steward: <code>approve_&lt;id&gt;</code>, <code>deny_&lt;id&gt;</code> or <code>enable_&lt;commit&gt;</code>. The backend shows the step from its own record, signs you in with Discord (code and PKCE, <code>identify</code>), checks your user id, signs or records the decision, and redirects to <code>{console.url}/?decided=&lt;component&gt;</code></td>
+</tr>
+<tr>
+<td><code>GET /maintainer/ops-proposals/{id}/approval</code></td>
+<td>The signature of an approved step, <code>{expiry, nonce, signature}</code> from <code>ops_gate.approval.sign_run</code></td>
+</tr>
+<tr>
+<td><code>PUT /maintainer/runs/{name}</code></td>
+<td>A session's statistics, only with <code>record_runs: true</code></td>
+</tr>
+<tr>
+<td><code>GET &lt;hold_url&gt;</code> answering <code>{"paused": true}</code></td>
+<td>The optional switch that holds plan sessions back</td>
+</tr>
+</tbody>
+</table>
+<p>RetroSpeedLab's backend implements it in its suite, in <code>src/retrospeedlab/backend/maintainer</code>.</p>
+<h2 id="container">Container<a class="headerlink" href="#container" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>What lives there</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/workspace</code></td>
+<td>The steward's state, owned by the <code>maintainer</code> user (uid 10001)</td>
+</tr>
+<tr>
+<td><code>/workspace/agent</code></td>
+<td>The agent's checkout, reports and caches, owned by the <code>agent</code> user (uid 10002)</td>
+</tr>
+<tr>
+<td><code>/workspace/mirrors</code></td>
+<td>The bare mirror of the repository, the only one the agent's git trusts</td>
+</tr>
+<tr>
+<td><code>/workspace/logs</code></td>
+<td><code>inbox.log</code> and one log per session</td>
+</tr>
+<tr>
+<td><code>/workspace/inbox.json</code></td>
+<td>Threads, queued requests and the plans' progress</td>
+</tr>
+<tr>
+<td><code>/workspace/push.json</code></td>
+<td>The Web Push subscriptions</td>
+</tr>
+<tr>
+<td><code>/workspace/producer-cards.json</code>, <code>/workspace/producer-actions.json</code></td>
+<td>The producer cards and the actions not yet taken</td>
+</tr>
+<tr>
+<td><code>/ops/ssh_config</code></td>
+<td>The SSH config the ops verbs use, mounted when <code>ops</code> is set</td>
+</tr>
+</tbody>
+</table>
+<p>Build the image with <code>--build-arg PRODUCT_PACKAGES="…"</code>, the system packages your checks need, or an empty string. Port 8000 serves the console and the producer API; put a reverse proxy that terminates TLS in front of it.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../producer-api/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Producer API">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Producer API
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../retrospeedlab/" class="md-footer__link md-footer__link--next" aria-label="Next: In production at RetroSpeedLab">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                In production at RetroSpeedLab
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Released under the MIT licence. © 2026 Dr. Franke Datenwissenschaften OÜ
+    </div>
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://www.datenwissenschaften.com" target="_blank" rel="noopener" title="Dr. Franke Datenwissenschaften OÜ" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M351.9 280H161c2.9 64.5 17.2 123.9 37.5 167.4 11.4 24.5 23.7 41.8 35.1 52.4 11.2 10.5 18.9 12.2 22.9 12.2s11.7-1.7 22.9-12.2c11.4-10.6 23.7-28 35.1-52.4 20.3-43.5 34.6-102.9 37.5-167.4zm-191-48h190.9c-2.8-64.5-17.1-123.9-37.4-167.4-11.4-24.4-23.7-41.8-35.1-52.4C268.1 1.7 260.4 0 256.4 0s-11.7 1.7-22.9 12.2c-11.4 10.6-23.7 28-35.1 52.4-20.3 43.5-34.6 102.9-37.5 167.4m-48 0c3.5-85.6 25.6-165.1 57.9-217.3C78.7 47.3 10.9 131.2 1.5 232zM1.5 280c9.4 100.8 77.2 184.7 169.3 217.3-32.3-52.2-54.4-131.7-57.9-217.3zm398.4 0c-3.5 85.6-25.6 165.1-57.9 217.3 92.1-32.7 159.9-116.5 169.3-217.3zm111.4-48C501.9 131.2 434.1 47.3 342 14.7c32.3 52.2 54.4 131.7 57.9 217.3z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["navigation.footer","content.code.copy","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.ef37db6d.min.js"></script>
+      
+      
+    
+  </body>
+</html>
