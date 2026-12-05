@@ -12,25 +12,22 @@ BUGSINK_CONFIRMS = ", waiting for Bugsink to confirm"
 RED_NOTE = "⚠️ CI red on {url}: {runs}"
 RETRY_NOTE = "⚠️ {reason}; queued again"
 REGRESSED_NOTE = "♻️ Regressed: Bugsink saw it again after it was resolved"
-PAUSED_NOTE = "⏸️ Paused for the usage limit until {until:%d %b %H:%M} UTC"
-OWNER_NOTE = "🧑 Needs the owner: {reason}"
+PAUSED_NOTE = "⏸️ Paused for the usage limit"
+OWNER_NOTE = "🧑 {reason}"
 CHECKING_NOTE = "🔎 Checking…"
 DENIED_NOTE = "🧑 Denied by the owner: `{step}` on {host}, so it never runs"
 QUEUED_LINE = f"{WORKING_NOTE} · queued"
-NO_CHANGE = "the last run made no change"
+NO_CHANGE = "The last run changed nothing"
 CLOSED = "PR #{number} was closed without a merge"
 DONE_MARK = "✅"
 MARKS = ("🔧", "🔀", "⚠️", "♻️", "⏸️", "🧑", DONE_MARK)
 REASONS = ("⚠️", "♻️")
 PULL_MARKS = ("🔀",)
 OWNER_MARK = "🧑"
-SHOWN_TIME = "%d %b %H:%M UTC"
-REASON_LENGTH = 200
-FRESH = Status(WAITING, QUEUED_LINE, None)
 
 
 def reason_of(summary: str | None) -> str:
-    return NO_CHANGE if not summary else summary.strip().split("\n")[0].split(". ")[0][:REASON_LENGTH]
+    return NO_CHANGE if not summary else summary.strip().split("\n")[0].split(". ")[0]
 
 
 def last_note(history: tuple[Note, ...]) -> str | None:
@@ -39,7 +36,7 @@ def last_note(history: tuple[Note, ...]) -> str | None:
 
 
 def waiting(note: str | None, paused_until: datetime | None) -> Status:
-    line = QUEUED_LINE if paused_until is None else PAUSED_NOTE.format(until=paused_until)
+    line = QUEUED_LINE if paused_until is None else PAUSED_NOTE
     return Status(WAITING, f"{line} · {note}" if note is not None and note.startswith(REASONS) else line, None)
 
 
@@ -48,8 +45,7 @@ def pulled(pull: PullRequest, issue: bool) -> Status:
         return Status(OWNER, OWNER_NOTE.format(reason=CLOSED.format(number=pull.number)), None)
     if pull.ci != PULL_MERGED or pull.merged_at is None:
         return Status(PULL_OPEN, f"🔀 PR #{pull.number} · {pull.ci}", pull)
-    at = datetime.fromisoformat(pull.merged_at).strftime(SHOWN_TIME)
-    line = f"🕒 Fix merged at {at}{BUGSINK_CONFIRMS}" if issue else f"🔀 PR #{pull.number} merged at {at}"
+    line = f"🕒 Fix merged{BUGSINK_CONFIRMS}" if issue else f"🔀 PR #{pull.number} merged"
     return Status(MERGED, line, None)
 
 

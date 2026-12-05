@@ -1,13 +1,19 @@
-/* neutral defaults; a configured theme overrides the --steward-* colours through /theme.css */
+/* neutral defaults; a configured theme overrides the --steward-* hooks through /theme.css */
 :root {
   --steward-accent: #3355cc;
   --steward-on-accent: #ffffff;
   --steward-background: #f4f5f7;
   --steward-surface: #ffffff;
   --steward-text: #1d2129;
-  --steward-muted: color-mix(in srgb, var(--steward-text) 58%, var(--steward-surface));
+  --steward-heading-font: inherit;
+  --steward-scanlines: none;
+  --steward-muted: color-mix(in srgb, var(--steward-text) 60%, var(--steward-surface));
   --steward-line: color-mix(in srgb, var(--steward-text) 12%, var(--steward-surface));
+  --steward-tint: color-mix(in srgb, var(--steward-accent) 12%, var(--steward-surface));
+  --steward-glow: color-mix(in srgb, var(--steward-accent) 22%, transparent);
   --steward-radius: 14px;
+  --steward-side: 300px;
+  --steward-column: 720px;
 
   --a2ui-color-primary: var(--steward-accent);
   --a2ui-color-on-primary: var(--steward-on-accent);
@@ -17,9 +23,13 @@
   --a2ui-color-on-surface: var(--steward-text);
   --a2ui-color-border: var(--steward-line);
   --a2ui-border-radius: 10px;
-  --a2ui-color-input: var(--steward-surface);
+  --a2ui-color-input: var(--steward-background);
   --a2ui-color-on-input: var(--steward-text);
-  --a2ui-font-family-title: inherit;
+  --a2ui-font-family-title: var(--steward-heading-font);
+  --a2ui-modal-backdrop-bg: color-mix(in srgb, #000000 45%, transparent);
+  --a2ui-modal-background: var(--steward-surface);
+  --a2ui-modal-padding: 18px;
+  --a2ui-modal-border-radius: var(--steward-radius);
 
   color-scheme: light;
   font-family:
@@ -40,29 +50,42 @@
 
 body {
   margin: 0;
-  min-height: 100vh;
-  padding-bottom: env(safe-area-inset-bottom);
+  min-height: 100dvh;
+}
+
+/* a faint CRT over the page when the theme turns it on */
+body::after {
+  content: "";
+  display: var(--steward-scanlines);
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(180deg, rgb(0 0 0 / 18%) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 40%, transparent 60%, rgb(0 0 0 / 35%));
 }
 
 .bar {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: 4;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
-  background: color-mix(in srgb, var(--steward-background) 88%, transparent);
+  padding: calc(8px + env(safe-area-inset-top)) 14px 8px;
+  background: color-mix(in srgb, var(--steward-background) 90%, transparent);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--steward-line);
 }
 
 .brand {
+  font-family: var(--steward-heading-font);
   font-weight: 650;
   font-size: 17px;
   color: var(--steward-text);
   text-decoration: none;
-  letter-spacing: -0.01em;
+  letter-spacing: 0.01em;
 }
 
 .brand::before {
@@ -71,8 +94,9 @@ body {
   width: 10px;
   height: 10px;
   margin-right: 8px;
-  border-radius: 50%;
+  border-radius: 2px;
   background: var(--steward-accent);
+  box-shadow: 0 0 10px var(--steward-glow);
 }
 
 .spacer {
@@ -81,77 +105,205 @@ body {
 
 .quiet {
   font: inherit;
-  font-size: 14px;
-  padding: 6px 12px;
+  font-size: 13px;
+  padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid var(--steward-line);
-  background: var(--steward-surface);
-  color: var(--steward-text);
+  background: transparent;
+  color: var(--steward-muted);
   cursor: pointer;
 }
 
-main {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 16px;
+.shell {
   display: grid;
-  gap: 16px;
-}
-
-main.board {
-  grid-template-areas: "side" "feed" "lower";
-}
-
-main.thread {
-  max-width: 760px;
-}
-
-main.board .side {
-  grid-area: side;
+  grid-template-columns: 1fr;
 }
 
 .side {
-  display: grid;
-  gap: 16px;
-  align-content: start;
+  display: none;
 }
 
-main.board .lower {
-  grid-area: lower;
-}
-
-main.board .feed {
-  grid-area: feed;
+.conversation {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 50px);
+  width: 100%;
+  max-width: var(--steward-column);
+  margin: 0 auto;
 }
 
 .feed {
+  flex: 1;
   display: grid;
-  gap: 14px;
+  gap: 10px;
   align-content: start;
+  padding: 12px 10px 8px;
 }
 
-@media (min-width: 900px) {
-  main.board {
-    grid-template-columns: 340px 1fr;
-    grid-template-areas: "side feed" "lower feed";
-    grid-template-rows: auto 1fr;
-    padding: 24px;
-    gap: 20px;
-  }
+/* the board's sections: what needs the owner, what runs, what is done */
+.section {
+  display: grid;
+  gap: 8px;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 4px 0;
+  font-family: var(--steward-heading-font);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--steward-muted);
+}
+
+.needs > .label {
+  color: var(--steward-accent);
+}
+
+.count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 11px;
+  background: var(--steward-line);
+  color: var(--steward-text);
+}
+
+.needs > .label .count {
+  background: var(--steward-accent);
+  color: var(--steward-on-accent);
+}
+
+.fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.chevron {
+  transition: transform 120ms ease;
+}
+
+.fold[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
 }
 
 .empty {
-  margin: 8px 4px;
+  margin: 24px 4px;
+  text-align: center;
+  color: var(--steward-muted);
+}
+
+/* the input stays at the bottom of the conversation */
+.composer {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, var(--steward-background) 14px);
+}
+
+.composer a2ui-surface div.a2ui-card {
+  padding: 8px;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 10%);
+}
+
+.composer a2ui-basic-row {
+  flex-wrap: nowrap;
+  align-items: flex-end;
+}
+
+.composer a2ui-basic-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.composer textarea {
+  min-height: 42px;
+  max-height: 160px;
+  resize: none;
+}
+
+/* shortcut chips above the input */
+.composer button.a2ui-button.a2ui-button-default {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+/* a thread: its title, then its notes as a chat */
+.thread-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 2px 6px;
+}
+
+.thread-head h1 {
+  margin: 0;
+  font-family: var(--steward-heading-font);
+  font-size: 17px;
+  line-height: 1.3;
+}
+
+.thread-head p {
+  margin: 0;
+  font-size: 12.5px;
   color: var(--steward-muted);
 }
 
 .back {
-  color: var(--steward-accent);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--steward-line);
+  font-size: 22px;
+  line-height: 1;
+  color: var(--steward-text);
   text-decoration: none;
-  font-weight: 550;
 }
 
-/* the basic catalog's components, shaped into cards */
+.notes {
+  display: grid;
+  gap: 8px;
+}
+
+.notes .message {
+  max-width: 88%;
+}
+
+.notes .from-owner {
+  justify-self: end;
+}
+
+.notes .from-owner div.a2ui-card {
+  background: var(--steward-tint);
+  border-color: color-mix(in srgb, var(--steward-accent) 30%, var(--steward-surface));
+  border-bottom-right-radius: 4px;
+}
+
+.notes .from-maintainer div.a2ui-card,
+.notes .from-service div.a2ui-card {
+  border-bottom-left-radius: 4px;
+}
+
+/* the basic catalog's components, shaped into messages */
 a2ui-surface {
   display: block;
 }
@@ -161,82 +313,266 @@ a2ui-surface a2ui-card {
 }
 
 a2ui-surface div.a2ui-card {
-  padding: 16px 18px;
+  padding: 12px 14px;
   background: var(--steward-surface);
   border: 1px solid var(--steward-line);
   border-radius: var(--steward-radius);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
   overflow-wrap: anywhere;
 }
 
-a2ui-surface a2ui-basic-column {
-  gap: 10px;
+.message.in-needs div.a2ui-card {
+  border-color: color-mix(in srgb, var(--steward-accent) 55%, var(--steward-surface));
+  box-shadow:
+    inset 3px 0 0 var(--steward-accent),
+    0 0 18px var(--steward-glow);
 }
 
-/* buttons wrap to the next line on a phone instead of squeezing their labels */
+.message.in-done div.a2ui-card {
+  opacity: 0.85;
+}
+
+a2ui-surface a2ui-basic-column {
+  gap: 4px;
+}
+
 a2ui-surface a2ui-basic-row {
   flex-wrap: wrap;
-  gap: 8px;
-}
-
-a2ui-surface button.a2ui-button {
-  min-height: 40px;
-  margin: 0;
-  padding: 8px 14px;
-  font-size: 14px;
-  border-radius: 10px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-a2ui-surface button.a2ui-button-borderless {
-  padding: 8px 4px;
-  color: var(--steward-accent);
-  text-align: left;
-  white-space: normal;
-}
-
-a2ui-surface button.a2ui-button-borderless .a2ui-text {
-  color: inherit;
-}
-
-a2ui-surface a2ui-basic-divider {
-  margin: 2px 0;
+  gap: 6px;
+  margin-top: 4px;
 }
 
 a2ui-surface p {
   margin: 0;
 }
 
+a2ui-surface ul,
+a2ui-surface ol {
+  margin: 2px 0;
+  padding-left: 20px;
+}
+
 a2ui-surface code {
-  font-size: 0.92em;
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--steward-text) 7%, var(--steward-surface));
+  font-size: 0.88em;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--steward-text) 8%, var(--steward-surface));
+  white-space: break-spaces;
+}
+
+/* a link in a text reads as a chip */
+a2ui-surface .a2ui-text a {
+  display: inline-block;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--steward-accent) 40%, var(--steward-surface));
+  font-size: 0.9em;
+  color: var(--steward-accent);
+  text-decoration: none;
 }
 
 a2ui-surface .a2ui-text-caption {
   color: var(--steward-muted);
-  font-size: 13.5px;
+  font-size: 12.5px;
 }
 
 a2ui-surface .a2ui-text-caption em {
   font-style: normal;
 }
 
+a2ui-surface button.a2ui-button {
+  min-height: 38px;
+  margin: 0;
+  padding: 7px 14px;
+  font-family: var(--steward-heading-font);
+  font-size: 13.5px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+a2ui-surface button.a2ui-button.a2ui-button-primary {
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--steward-accent) 55%, #000000);
+}
+
+/* a message's title opens its thread */
+a2ui-surface button.a2ui-button.a2ui-button-borderless {
+  min-height: 0;
+  padding: 0;
+  font-family: inherit;
+  text-align: left;
+  color: var(--steward-text);
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+a2ui-surface button.a2ui-button.a2ui-button-borderless strong {
+  font-family: var(--steward-heading-font);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+a2ui-surface button.a2ui-button.a2ui-button-borderless .a2ui-text {
+  color: inherit;
+}
+
+/* a pull request reads as a chip */
+a2ui-surface button.a2ui-button.a2ui-button-borderless:not(:has(strong)) {
+  padding: 3px 10px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--steward-accent) 40%, var(--steward-surface));
+  font-size: 12.5px;
+  color: var(--steward-accent);
+}
+
+/* More and the menu open quietly */
+a2ui-surface .a2ui-modal-trigger button.a2ui-button.a2ui-button-borderless {
+  min-height: 38px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--steward-muted);
+}
+
+a2ui-surface .a2ui-modal-content {
+  min-width: min(320px, 90vw);
+  border: 1px solid var(--steward-line);
+  color: var(--steward-text);
+}
+
+a2ui-surface .a2ui-modal-content a2ui-basic-column {
+  gap: 2px;
+  padding-top: 18px;
+}
+
+a2ui-surface .a2ui-modal-content button.a2ui-button.a2ui-button-borderless {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  font-size: 15px;
+  color: var(--steward-text);
+}
+
+a2ui-surface .a2ui-modal-content button.a2ui-button.a2ui-button-borderless:hover {
+  background: var(--steward-tint);
+}
+
+/* an answer in the owner's own words: the field and its Send on one line */
+a2ui-surface a2ui-basic-row:has(> a2ui-basic-textfield) {
+  flex-wrap: nowrap;
+  align-items: flex-end;
+}
+
+a2ui-surface a2ui-basic-row > a2ui-basic-textfield {
+  flex: 1;
+  min-width: 0;
+}
+
+/* an interview's options: a label and its description in each button */
+a2ui-surface button.a2ui-button:has(a2ui-basic-column) {
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+}
+
+a2ui-surface button.a2ui-button:has(a2ui-basic-column) .a2ui-text-caption {
+  color: inherit;
+  opacity: 0.8;
+}
+
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(18px + env(safe-area-inset-bottom));
+  bottom: calc(96px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   width: min(560px, calc(100% - 32px));
-  z-index: 3;
+  z-index: 5;
 }
 
 .toast a2ui-surface {
   padding: 12px 16px;
   border-radius: 12px;
-  color: #ffffff;
+  color: var(--steward-surface);
   background: color-mix(in srgb, var(--steward-text) 92%, transparent);
   box-shadow: 0 6px 24px rgb(0 0 0 / 18%);
+}
+
+/* on a wide screen the open threads list beside the conversation */
+@media (min-width: 960px) {
+  .shell {
+    grid-template-columns: var(--steward-side) 1fr;
+  }
+
+  .side {
+    position: sticky;
+    top: 51px;
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    height: calc(100dvh - 51px);
+    overflow-y: auto;
+    padding: 14px 10px;
+    border-right: 1px solid var(--steward-line);
+  }
+
+  .side .label {
+    margin: 14px 8px 4px;
+  }
+
+  .listed {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 8px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    color: var(--steward-text);
+    text-decoration: none;
+  }
+
+  .listed:hover,
+  .listed.active {
+    background: var(--steward-tint);
+  }
+
+  .listed.home {
+    font-family: var(--steward-heading-font);
+    font-weight: 600;
+  }
+
+  .listed .title {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .listed .ago {
+    font-size: 11.5px;
+    color: var(--steward-muted);
+  }
+
+  .listed .headline {
+    grid-column: 1 / -1;
+    font-size: 12.5px;
+    color: var(--steward-muted);
+  }
+
+  .listed.needs .headline {
+    color: var(--steward-accent);
+  }
+
+  .feed {
+    padding: 18px 20px 8px;
+    gap: 14px;
+  }
+
+  .composer {
+    padding: 8px 20px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
 }

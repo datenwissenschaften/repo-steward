@@ -5,12 +5,13 @@ import {
   type SurfaceModel,
 } from "@a2ui/web_core";
 import { basicCatalog } from "@a2ui/web_core/catalogs/basic/v1";
-import { touches } from "./layout";
+import { NOTICE, touches, type Index } from "./layout";
 
 export type Surfaces = readonly SurfaceModel[];
 
 export interface Listener {
   changed(surfaces: Surfaces): void;
+  placed(index: Index): void;
   told(): void;
   act(action: ActionPayload): void;
 }
@@ -28,6 +29,10 @@ export class Connection {
     const source = new EventSource(path);
     source.onopen = () => this.reset();
     source.onmessage = (event: MessageEvent<string>) => this.receive(event.data);
+    // the steward's layout: where each message sits and the side list of threads
+    source.addEventListener("index", (event: MessageEvent<string>) =>
+      this.listener.placed(JSON.parse(event.data) as Index),
+    );
     this.source = source;
   }
 
@@ -59,7 +64,7 @@ export class Connection {
       return;
     }
     this.processor.processMessages(message);
-    if (touches(message, "notice")) {
+    if (touches(message, NOTICE)) {
       this.listener.told();
     }
   }

@@ -5,7 +5,8 @@ from loguru import logger
 
 from repo_steward.config import SHORTCUT
 from repo_steward.console.display import Display
-from repo_steward.console.items import OWNER, WORK_LABELS, WORKING, deny_button, proposal_button
+from repo_steward.console.interview import ANSWER
+from repo_steward.console.items import OWNER, WORKABLE, WORKING, deny_button, proposal_button
 from repo_steward.console.shortcuts import FILL_IN
 from repo_steward.console.workbench import Workbench
 from repo_steward.proposals import Proposals
@@ -55,6 +56,10 @@ class Actions:
             return self.decided(str(context["component"]))
         if name in SHORTCUTS:
             return self.shortcut(name, int(context[SHORTCUT]), context)
+        if name == ANSWER:
+            return self.workbench.interviews.answer(
+                str(context["interview"]), int(context["question"]), str(context[ANSWER])
+            )
         if name not in THREADED:
             return UNKNOWN.format(name=name)
         thread = str(context["thread"])
@@ -91,13 +96,13 @@ class Actions:
 
     def pressed(self, thread: str, name: str) -> str | None:
         status = self.workbench.item(thread).status
-        if name == "work" and status.phase in WORK_LABELS:
+        if name == "work" and status.phase in WORKABLE:
             return self.begin(thread, OWNER_REQUEST, WORK_AGAIN)
         if name == "check" and status.phase == OWNER:
             return self.begin(thread, VERIFY, CHECK_AGAIN)
         if name == "work" and status.phase == WORKING:
             return RUNNING
-        if name == "dismiss" and status.phase in WORK_LABELS:
+        if name == "dismiss" and status.phase in WORKABLE:
             self.inbox.dismiss(thread)
             return None
         return STALE.format(line=status.line)

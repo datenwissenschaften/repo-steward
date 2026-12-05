@@ -43,6 +43,7 @@ One YAML file, validated once at start. Every key below is required: there are n
 | `minutes` | integer > 0 | How long one session may take |
 | `poll_seconds` | integer > 0 | How long the steward waits for the console between two rounds of polls |
 | `readable` | list of paths | Folders in the container the sessions may read in addition to the checkout, for example mounted logs; `[]` for none |
+| `interview_minutes` | integer > 0 | How long a session waits for your answers to an [interview](console.md#interviews) before it goes on with its recommendation |
 
 ### `quiet`
 
@@ -70,8 +71,9 @@ One YAML file, validated once at start. Every key below is required: there are n
 | --- | --- | --- |
 | `url` | `https://host[:port]` | The console's public URL, without a path or a trailing slash. It is the OAuth redirect's origin, the only `Origin` actions are accepted from, and the Web Push contact |
 | `owner` | digits | The Discord user id of the only person who may sign in, usually `"${DISCORD_OWNER_ID}"` |
-| `theme` | object or `null` | The console's colours; `null` keeps the neutral look |
-| `shortcuts` | list | The buttons under the New request box, forms and reports (see [Shortcuts](console.md#shortcuts)); `[]` for none |
+| `theme` | object or `null` | The console's colours, heading font and scanlines; `null` keeps the neutral look |
+| `time_zone` | IANA name | The zone the console shows its times in, such as `Africa/Johannesburg` |
+| `shortcuts` | list | The chips above the input, forms and reports (see [Shortcuts](console.md#shortcuts)); `[]` for none |
 
 `console.theme`, when set:
 
@@ -79,7 +81,9 @@ One YAML file, validated once at start. Every key below is required: there are n
 | --- | --- | --- |
 | `scheme` | `light` or `dark` | The colour scheme |
 | `accent`, `on_accent` | `#rrggbb` | Buttons and links, and the text on them |
-| `background`, `surface`, `text` | `#rrggbb` | The page, the cards and the text |
+| `background`, `surface`, `text` | `#rrggbb` | The page, the messages and the text |
+| `heading_font` | path or `null` | A `.woff2` file, relative to the config file, for headings, titles and buttons; the steward serves it itself. `null` keeps the body font |
+| `scanlines` | boolean | `true` lays faint CRT scanlines over the page |
 
 Each entry of `console.shortcuts` is a form or a report:
 
@@ -96,8 +100,8 @@ Each entry of `console.shortcuts` is a form or a report:
 console:
   shortcuts:
     - kind: report
-      label: Yesterday's numbers
-      url: https://api.example.com/numbers/yesterday
+      label: Weekly numbers
+      url: https://api.example.com/numbers/weekly
       key_env: NUMBERS_API_KEY
     - kind: form
       label: New A/B test

@@ -63,7 +63,7 @@ class Sessions:
         if isinstance(error := running.exception(), UsageLimit):
             self.paused_until = error.until
             self.current = None
-            self.inbox.threads.note(pending[0].thread, PAUSED_NOTE.format(until=error.until))
+            self.inbox.threads.note(pending[0].thread, PAUSED_NOTE)
             logger.warning(f"{error}; sessions pause")
             return
         if error is not None:

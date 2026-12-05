@@ -5,7 +5,7 @@ from loguru import logger
 
 from repo_steward.config import SHORTCUT, ChoiceInput, FormShortcut, ReportShortcut, Shortcut, TextInput
 from repo_steward.console.a2ui import Component, FieldVariant, Surface, bound, choice, event_button, field, row, text
-from repo_steward.console.cards import body
+from repo_steward.console.messages import body
 from repo_steward.console.report import Report, group_text
 from repo_steward.environment import secret
 

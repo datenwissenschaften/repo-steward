@@ -1,6 +1,6 @@
 # Producer API
 
-Your other services can use the console too. A service puts a card in front of you, such as an article to publish or a video to post, and takes your answer back. The cards are [A2UI](https://a2ui.org) v1.0 surfaces with the basic catalog, the same as the steward's own, and they show on the board next to its cards.
+Your other services can use the console too. A service puts a card in front of you, such as an article to publish or a video to post, and takes your answer back. The cards are [A2UI](https://a2ui.org) v1.0 surfaces with the basic catalog, the same as the steward's own, and they show under *Needs you* in the conversation, next to its messages.
 
 The running example is a RetroSpeedLab article pipeline: it drafts an article about a game, asks the owner to publish it, and publishes only after *Publish* was pressed.
 
@@ -83,7 +83,7 @@ A press on a button of your card is kept until a producer takes it. `GET /api/ac
 
 ### Take the card away
 
-The card stays after a press. `DELETE /api/cards/{card}` removes it from the board, for example once the article is published.
+The card stays after a press. `DELETE /api/cards/{card}` removes it from the console, for example once the article is published.
 
 ## A producer in Python
 

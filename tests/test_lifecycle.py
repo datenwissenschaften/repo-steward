@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -18,6 +19,7 @@ from repo_steward.console.lifecycle import (
     WORKING_NOTE,
     status,
 )
+from repo_steward.console.times import Moment
 from repo_steward.state import Note
 
 URL = "https://github.com/RetroSpeedLab/retro-speedlab-lakehouse/pull/14"
@@ -33,21 +35,25 @@ def maintainer(*texts: str) -> tuple[Note, ...]:
     return tuple(Note("Maintainer", text, f"2026-11-24T16:{minute:02}:00+00:00") for minute, text in enumerate(texts))
 
 
+MOMENT = Moment(datetime(2026, 11, 24, 18, 0, tzinfo=UTC), ZoneInfo("Africa/Johannesburg"))
+
+
 def components(phase_item: Item) -> dict[str, dict[str, Any]]:
-    return {component["id"]: component for component in item_card(phase_item, BACKEND).components}
+    return {component["id"]: component for component in item_card(phase_item, BACKEND, MOMENT).components}
 
 
-# the work buttons of a card, without the link into its thread that every card has
+# the buttons of a card, those in sight and then those in its menu
 def buttons(phase_item: Item) -> list[str]:
     shown = components(phase_item)
-    work = [child for child in shown["controls"]["children"] if child != "open"]
-    return [shown[LABEL.format(id=button)]["text"] for button in work]
+    sight = [child for child in shown["actions"]["children"] if child != "menu"] if "actions" in shown else []
+    tucked = shown["menu_items"]["children"] if "menu_items" in shown else []
+    return [shown[LABEL.format(id=button)]["text"] for button in [*sight, *tucked]]
 
 
 def item(running: bool, pending: bool, history: tuple[Note, ...], pulls: tuple[PullRequest, ...]) -> Item:
     shown = status(running, pending, False, None, history, pulls, True)
     title = "RETRO-SPEEDLAB-OPS-2 · warning · Airflow job failed"
-    return Item("a1b2", shown, title, "Summary.", history, pulls, ())
+    return Item("a1b2", True, "2026-11-24T15:00:00+00:00", shown, title, "Summary.", history, pulls, (), None)
 
 
 @pytest.mark.parametrize(
@@ -79,7 +85,7 @@ def item(running: bool, pending: bool, history: tuple[Note, ...], pulls: tuple[P
             maintainer(OPENED_NOTE.format(url=URL), MERGED_NOTE.format(url=URL)),
             (MERGED_PULL,),
             MERGED,
-            "🕒 Fix merged at 24 Nov 16:45 UTC, waiting for Bugsink to confirm",
+            "🕒 Fix merged, waiting for Bugsink to confirm",
             [],
         ),
         (
@@ -88,8 +94,8 @@ def item(running: bool, pending: bool, history: tuple[Note, ...], pulls: tuple[P
             maintainer("I changed nothing.", OWNER_NOTE.format(reason="the disk of Main is full")),
             (),
             OWNER,
-            "🧑 Needs the owner: the disk of Main is full",
-            [CHECK_LABEL, "Work on it again", "Dismiss"],
+            "🧑 the disk of Main is full",
+            [CHECK_LABEL, "Retry", "Dismiss"],
         ),
         (
             False,
@@ -97,8 +103,8 @@ def item(running: bool, pending: bool, history: tuple[Note, ...], pulls: tuple[P
             maintainer(OPENED_NOTE.format(url=URL)),
             (CLOSED_PULL,),
             OWNER,
-            "🧑 Needs the owner: PR #14 was closed without a merge",
-            [CHECK_LABEL, "Work on it again", "Dismiss"],
+            "🧑 PR #14 was closed without a merge",
+            [CHECK_LABEL, "Retry", "Dismiss"],
         ),
         (
             False,
@@ -107,7 +113,7 @@ def item(running: bool, pending: bool, history: tuple[Note, ...], pulls: tuple[P
             (),
             DONE,
             "✅ The sync is green again.",
-            ["Work on it again", "Dismiss"],
+            ["Dismiss", "Work on it again"],
         ),
         (False, True, maintainer(REGRESSED_NOTE), (), WAITING, f"{QUEUED_LINE} · {REGRESSED_NOTE}", None),
         (False, True, maintainer(RETRY_NOTE.format(reason="the run failed")), (), WAITING, None, None),
@@ -140,25 +146,28 @@ def test_cards_from_before_the_lifecycle_take_their_state_from_the_thread() -> N
 def test_an_owner_request_shows_its_merge_and_a_working_request_has_no_buttons() -> None:
     merged = status(False, False, False, None, maintainer(MERGED_NOTE.format(url=URL)), (MERGED_PULL,), False)
     working = status(True, True, False, None, (), (), False)
-    request = Item("101", working, "Make the clock bigger", "Asked.", (), (), ())
+    request = Item(
+        "101", False, "2026-11-24T15:00:00+00:00", working, "Make the clock bigger", "Asked.", (), (), (), None
+    )
 
-    assert merged.line == "🔀 PR #14 merged at 24 Nov 16:45 UTC"
+    assert merged.line == "🔀 PR #14 merged"
     assert buttons(request) == []
 
 
-def test_a_paused_item_says_until_when() -> None:
+def test_a_paused_item_says_it_waits_for_the_usage_limit() -> None:
     until = datetime(2026, 11, 25, 3, 0, tzinfo=UTC)
 
-    assert status(False, True, False, until, (), (), True).line == "⏸️ Paused for the usage limit until 25 Nov 03:00 UTC"
+    assert status(False, True, False, until, (), (), True).line == "⏸️ Paused for the usage limit"
 
 
-def test_a_card_shows_each_thread_line_once_and_never_repeats_its_status() -> None:
+def test_a_card_shows_its_status_once_and_the_time_of_its_last_note() -> None:
     needs = OWNER_NOTE.format(reason="Add `UPTIME_URL` to the vault.")
     history = maintainer(WORKING_NOTE, "🖥️ home-lab · journal cron 60 → ok", WORKING_NOTE, needs)
-    shown = "\n".join(part["text"] for part in components(item(False, False, history, ())).values() if "text" in part)
+    shown = components(item(False, False, history, ()))
+    texts = "\n".join(str(part["text"]) for part in shown.values() if "text" in part)
 
-    assert shown.count(needs) == 1 and shown.count(WORKING_NOTE) == 1
-    assert "**Maintainer** · 24 Nov 16:01 UTC  \n🖥️ home-lab · journal cron 60 → ok" in shown
+    assert texts.count(needs) == 1 and WORKING_NOTE not in texts
+    assert shown["meta"]["text"] == "RETRO-SPEEDLAB-OPS-2 · warning · 1 h ago"
 
 
 def test_a_card_links_its_pull_request() -> None:

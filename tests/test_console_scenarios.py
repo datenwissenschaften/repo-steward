@@ -2,10 +2,12 @@ import base64
 import json
 import secrets
 import threading
+from datetime import timedelta
 from functools import partial
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
+from zoneinfo import ZoneInfo
 
 import httpx
 import httpx2
@@ -17,12 +19,12 @@ from starlette.testclient import TestClient
 
 from repo_steward import approvals
 from repo_steward.backend import Backend, decision_url
-from repo_steward.config import Console, FormShortcut, ReportShortcut
+from repo_steward.config import Console, FormShortcut, ReportShortcut, Theme
 from repo_steward.console import push
 from repo_steward.console.actions import Actions
 from repo_steward.console.api import producer_routes
 from repo_steward.console.auth import EXCHANGE_URL, ME_URL, Auth, OAuth
-from repo_steward.console.display import Display
+from repo_steward.console.display import NEEDS, SERVICE, Display, Entry
 from repo_steward.console.lifecycle import WORKING_NOTE
 from repo_steward.console.producers import Producers
 from repo_steward.console.push import Pusher, public_key
@@ -33,11 +35,12 @@ from repo_steward.console.workbench import Workbench
 from repo_steward.enablings import Enablings
 from repo_steward.followups import Outcome
 from repo_steward.inbox import Inbox
+from repo_steward.interviews import Interviews
 from repo_steward.loop import Loop
 from repo_steward.ops import Ops
 from repo_steward.proposals import Proposal, Proposals
 from repo_steward.sessions import Sessions
-from tests.conftest import TABLE
+from tests.conftest import EXAMPLE, TABLE, run_now
 from tests.test_ops import FakeSsh
 
 scenarios("console.feature")
@@ -88,6 +91,8 @@ NEW_TEST = FormShortcut.model_validate(
 NUMBERS_URL = "https://api.example.com/lakehouse/daily-numbers"
 NUMBERS = ReportShortcut(kind="report", label="Yesterday's numbers", url=NUMBERS_URL, key_env="NUMBERS_KEY")
 SHORTCUTS = (NEW_TEST, NUMBERS)
+ZONE = ZoneInfo("Africa/Johannesburg")
+FONT = EXAMPLE.parent / "fonts" / "Silkscreen-Regular.woff2"
 
 
 def metric(
@@ -173,7 +178,7 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
 
     monkeypatch.setattr(push, "webpush", webpush)
     vapid = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip("=")
-    console = Console(url=URL, owner=OWNER, theme=None, shortcuts=SHORTCUTS)
+    console = Console(url=URL, owner=OWNER, theme=None, time_zone=ZONE, shortcuts=SHORTCUTS)
     loop, display, pusher = Loop(), Display(), Pusher(tmp_path, vapid, URL)
     inbox = Inbox(tmp_path, lambda text: None, pusher)
     sessions = Sessions(inbox, lambda request: Outcome((), (), "done"), lambda: False, lambda thread: None)
@@ -191,7 +196,8 @@ def world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, Any]:
     monkeypatch.setenv("NUMBERS_KEY", "numbers-key")
     found: dict[str, Any] = {"fetched": [], "report": None}
     shortcuts = Shortcuts(SHORTCUTS, numbers_service(found))
-    workbench = Workbench(inbox, sessions, None, proposals, display, ("token", BACKEND), shortcuts)
+    interviews = Interviews(run_now, inbox.threads, timedelta(minutes=20))
+    workbench = Workbench(inbox, sessions, None, proposals, display, ("token", BACKEND), shortcuts, ZONE, interviews)
     actions = Actions(workbench, proposals, (approve, partial(approvals.deny, proposals, inbox.threads)))
     workbench.poll()
     found.update(
@@ -369,8 +375,8 @@ def session_works(world: dict[str, Any]) -> None:
 
 @then("its card says the steward is working on it")
 def card_working(world: dict[str, Any]) -> None:
-    [card] = [surface for surface in world["display"].screen.board if surface.id == f"item-{world['thread']}"]
-    assert {"id": "status", "component": "Text", "text": WORKING_NOTE, "variant": "caption"} in card.components
+    [card] = [surface for surface in world["display"].screen.board.surfaces if surface.id == f"item-{world['thread']}"]
+    assert {"id": "headline", "component": "Text", "text": WORKING_NOTE, "variant": "body"} in card.components
 
 
 @then("the console refuses it with 403 and nothing is queued")
@@ -381,7 +387,7 @@ def refused_action(world: dict[str, Any]) -> None:
 
 @then("the card's Approve opens the backend's decision on that proposal")
 def approve_opens(world: dict[str, Any]) -> None:
-    [card] = [surface for surface in world["display"].screen.board if surface.id == f"item-{world['thread']}"]
+    [card] = [surface for surface in world["display"].screen.board.surfaces if surface.id == f"item-{world['thread']}"]
     [approve] = [component for component in card.components if component["id"] == "approve_0"]
     url = decision_url(BACKEND, f"approve_{RETIRE.id}")
     assert approve["action"] == {"functionCall": {"@call": "openUrl", "args": {"url": url}}}
@@ -412,7 +418,8 @@ def pushed_thread(world: dict[str, Any]) -> None:
 @then("the console shows the card and the phone gets a push")
 def card_shown(world: dict[str, Any]) -> None:
     shown = view(world["display"].screen, world["producers"], None)
-    assert shown["producer-article-12"].components[0]["id"] == "root"
+    [card] = [surface for surface in shown.surfaces if surface.id == "producer-article-12"]
+    assert card.components[0]["id"] == "root" and Entry(card.id, NEEDS, SERVICE) in shown.entries
     [sent] = world["pushes"]
     assert sent["data"]["title"] == ARTICLE["title"] and sent["data"]["url"] == "/"
 
@@ -438,7 +445,7 @@ def refused_key(world: dict[str, Any]) -> None:
 
 
 def board_surface(world: dict[str, Any], surface: str) -> list[dict[str, Any]]:
-    [found] = [shown for shown in world["display"].screen.board if shown.id == surface]
+    [found] = [shown for shown in world["display"].screen.board.surfaces if shown.id == surface]
     return list(found.components)
 
 
@@ -541,3 +548,39 @@ def table_card(world: dict[str, Any]) -> None:
 @then("its card says the report could not be loaded and why")
 def failed_card(world: dict[str, Any]) -> None:
     assert "⚠️ Yesterday's numbers could not be loaded: the backend restarts" in shown_text(world, "report-1")
+
+
+@given("the owner's console has RetroSpeedLab's theme")
+def themed(world: dict[str, Any]) -> None:
+    theme = Theme(
+        scheme="dark",
+        accent="#e6b85c",
+        on_accent="#120f12",
+        background="#120f12",
+        surface="#1d171c",
+        text="#fff8e8",
+        heading_font=FONT,
+        scanlines=True,
+    )
+    world["console"] = world["console"].model_copy(update={"theme": theme})
+    world["client"] = client(world)
+
+
+@when("the page loads its theme")
+def loads_theme(world: dict[str, Any]) -> None:
+    world["response"] = world["client"].get("/theme.css")
+
+
+@then("the theme names the heading font the steward serves and turns the scanlines on")
+def theme_font(world: dict[str, Any]) -> None:
+    css = world["response"].text
+    assert '@font-face { font-family: "steward-heading"; src: url("/theme/heading.woff2") format("woff2");' in css
+    assert "--steward-scanlines: block;" in css
+    assert "font-src 'self'" in world["response"].headers["content-security-policy"]
+
+
+@then("the font comes from the steward itself as woff2")
+def font_served(world: dict[str, Any]) -> None:
+    font = world["client"].get("/theme/heading.woff2")
+    assert font.status_code == 200 and font.headers["content-type"] == "font/woff2"
+    assert font.content == FONT.read_bytes()

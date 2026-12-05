@@ -85,3 +85,9 @@ Feature: The owner talks to the steward in their own console
     And the numbers service is down
     When the owner presses the shortcut "Yesterday's numbers"
     Then its card says the report could not be loaded and why
+
+  Scenario: The theme's heading font is served by the steward under its strict policy
+    Given the owner's console has RetroSpeedLab's theme
+    When the page loads its theme
+    Then the theme names the heading font the steward serves and turns the scanlines on
+    And the font comes from the steward itself as woff2

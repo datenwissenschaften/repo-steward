@@ -1,38 +1,119 @@
 import { html, nothing, type TemplateResult } from "lit";
 import type { SurfaceModel } from "@a2ui/web_core";
-import { newestFirst, slotOf, type Slot } from "./layout";
+import {
+  COMPOSE,
+  NOTICE,
+  TITLES,
+  listedGroups,
+  listedThread,
+  placed,
+  type Entry,
+  type Index,
+  type Section,
+} from "./layout";
 
 export interface Page {
   surfaces: readonly SurfaceModel[];
+  index: Index;
   thread: string | null;
   noticed: boolean;
   pushable: boolean;
+  doneOpen: boolean;
+  toggleDone: () => void;
   enablePush: () => void;
   logout: () => void;
 }
 
-function shown(page: Page, slot: Slot): SurfaceModel[] {
-  return page.surfaces.filter((surface) => slotOf(surface.id) === slot);
+function rendered(surface: SurfaceModel): TemplateResult {
+  return html`<a2ui-surface .surface=${surface}></a2ui-surface>`;
 }
 
-function rendered(list: SurfaceModel[]): TemplateResult[] {
-  return list.map((surface) => html`<a2ui-surface .surface=${surface}></a2ui-surface>`);
+function fixed(page: Page, id: string): TemplateResult | typeof nothing {
+  const surface = page.surfaces.find((found) => found.id === id);
+  return surface === undefined ? nothing : rendered(surface);
+}
+
+function messages(page: Page, section: Section): TemplateResult[] {
+  return placed(page.surfaces, page.index, section).map(
+    ({ entry, surface }: { entry: Entry; surface: SurfaceModel }) =>
+      html`<article class="message in-${entry.section} from-${entry.author}">
+        ${rendered(surface)}
+      </article>`,
+  );
+}
+
+function titled(section: Section, count: number): TemplateResult {
+  return html`<span>${TITLES[section]}</span><span class="count">${count}</span>`;
+}
+
+function group(page: Page, section: Section): TemplateResult | typeof nothing {
+  const shown = messages(page, section);
+  if (shown.length === 0) {
+    return nothing;
+  }
+  if (section !== "done") {
+    return html`<section class="section ${section}">
+      <h2 class="label">${titled(section, shown.length)}</h2>
+      ${shown}
+    </section>`;
+  }
+  return html`<section class="section done">
+    <h2 class="label">
+      <button class="fold" aria-expanded=${page.doneOpen} @click=${page.toggleDone}>
+        ${titled(section, shown.length)}<span class="chevron" aria-hidden="true">›</span>
+      </button>
+    </h2>
+    ${page.doneOpen ? shown : nothing}
+  </section>`;
 }
 
 function board(page: Page): TemplateResult {
-  const cards = newestFirst(shown(page, "cards"));
-  return html`<section class="side">${rendered(shown(page, "compose"))}</section>
-    <section class="feed" aria-label="Cards">
-      ${cards.length === 0 ? html`<p class="empty">Nothing waits for you.</p>` : rendered(cards)}
-    </section>
-    <section class="side lower">
-      ${rendered([...shown(page, "plans"), ...shown(page, "backlog")])}
-    </section>`;
+  const replies = messages(page, "replies");
+  const empty = page.index.messages.length === 0;
+  return html`${group(page, "needs")} ${group(page, "working")} ${group(page, "done")}
+  ${empty ? html`<p class="empty">Nothing waits for you.</p>` : nothing}
+  ${
+    replies.length === 0
+      ? nothing
+      : html`<section class="section replies">
+          <h2 class="label"><span>${TITLES.replies}</span></h2>
+          ${replies}
+        </section>`
+  }`;
 }
 
-function thread(page: Page): TemplateResult {
-  return html`<a class="back" href="#/">← All cards</a>
-    <section class="feed">${rendered(shown(page, "cards"))}</section>`;
+function thread(page: Page, id: string): TemplateResult {
+  const listed = listedThread(page.index, id);
+  return html`<header class="thread-head">
+      <a class="back" href="#/" aria-label="Back to the conversation">‹</a>
+      <div>
+        <h1>${listed === null ? "Thread" : listed.title}</h1>
+        <p>${listed === null ? "" : listed.ago}</p>
+      </div>
+    </header>
+    <section class="notes">${messages(page, "notes")}</section>
+    ${messages(page, "state")}`;
+}
+
+function side(page: Page): TemplateResult {
+  return html`<nav class="side" aria-label="Threads">
+    <a class="listed home ${page.thread === null ? "active" : ""}" href="#/">Conversation</a>
+    ${listedGroups(page.index).map(
+      (found) =>
+        html`<h2 class="label">${titled(found.section, found.items.length)}</h2>
+          ${found.items.map(
+            (listed) =>
+              html`<a
+                class="listed ${listed.section} ${listed.thread === page.thread ? "active" : ""}"
+                href="#/thread/${listed.thread}"
+              >
+                <span class="title">${listed.title}</span>
+                <span class="headline">${listed.headline}</span>
+                <span class="ago">${listed.ago}</span>
+              </a>`,
+          )}`,
+    )}
+  </nav>`;
 }
 
 export function view(page: Page): TemplateResult {
@@ -45,10 +126,14 @@ export function view(page: Page): TemplateResult {
       ${push}
       <button class="quiet" @click=${page.logout}>Sign out</button>
     </header>
-    <main class=${page.thread === null ? "board" : "thread"}>
-      ${page.thread === null ? board(page) : thread(page)}
-    </main>
+    <div class="shell">
+      ${side(page)}
+      <main class="conversation ${page.thread === null ? "board" : "thread"}">
+        <div class="feed">${page.thread === null ? board(page) : thread(page, page.thread)}</div>
+        <footer class="composer">${fixed(page, COMPOSE)}</footer>
+      </main>
+    </div>
     <div class="toast" role="status" aria-live="polite">
-      ${rendered(page.noticed ? shown(page, "notice") : [])}
+      ${page.noticed ? fixed(page, NOTICE) : nothing}
     </div>`;
 }

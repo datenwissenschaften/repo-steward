@@ -2,11 +2,15 @@ import json
 from pathlib import Path
 
 import pytest
+from claude_agent_sdk import ClaudeAgentOptions
 
-from repo_steward import prompt
+from repo_steward import prompt, summary
 from repo_steward.config import Config
+from repo_steward.inbox import Inbox
+from repo_steward.issues import Issue
 from repo_steward.prompt import quoted
 from repo_steward.repos import Repo
+from repo_steward.sessions import Sessions
 
 FENCE = "```"
 BRIEF = "# RetroSpeedLab\n\nThe stream shows the runs live. Times in SAST.\n"
@@ -46,7 +50,7 @@ def rendered(config: Config, tmp_path: Path) -> str:
     (tmp_path / "deploy" / "maintainer").mkdir(parents=True)
     (tmp_path / "deploy" / "maintainer" / "brief.md").write_text(BRIEF, encoding="utf-8")
     suite = Repo("datenwissenschaften/retro-speedlab-suite", tmp_path, tmp_path / "suite.git", "AGENTS.md", CHECKS)
-    return prompt.render(config, suite, "token", "Make the HUD clock bigger", tmp_path / "report.md")
+    return prompt.render(config, suite, "token", "Make the HUD clock bigger", tmp_path / "report.md", False)
 
 
 @pytest.mark.usefixtures("quiet_github")
@@ -65,3 +69,26 @@ def test_a_steward_without_bugsink_or_ops_never_mentions_them(config: Config, tm
     shown = rendered(config.model_copy(update={"bugsink": None, "ops": None}), tmp_path)
 
     assert "Bugsink" not in shown and "## Servers" not in shown and "ops tools" not in shown
+    assert "## Interviews" not in shown
+
+
+@pytest.mark.usefixtures("quiet_github")
+def test_the_console_style_guide_shapes_every_answer_and_every_summary(
+    config: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    guide = prompt.CONSOLE.read_text(encoding="utf-8")
+    asked: list[str] = []
+
+    async def summarised(text: str, options: ClaudeAgentOptions, minutes: int) -> str:
+        asked.append(text)
+        return "🔥 The relay is down on main."
+
+    monkeypatch.setattr(summary, "work", summarised)
+    sessions = Sessions(
+        Inbox(tmp_path, lambda text: None, lambda *pushed: None), lambda request: None, lambda: False, print
+    )
+    issue = Issue("c3d4", "RETRO-SPEEDLAB-OPS-3", "ops", "Relay down", 4, "2026-12-01", "2026-12-03", "error", "trace")
+
+    assert guide in rendered(config, tmp_path)
+    assert summary.Summaries(ClaudeAgentOptions(), sessions)(issue) == "🔥 The relay is down on main."
+    assert guide in asked[0]

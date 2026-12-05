@@ -4,6 +4,29 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-05
+
+### Added
+
+- Interviews: a running session can ask the owner one to four questions in its thread, each with two to four options and its recommendation first, plus an answer in the owner's own words. The question is pushed, the answers go back to the same run at once, and after `sessions.interview_minutes` the session goes on with its recommendation and says so. Sessions are told to interview only for real product decisions.
+- A style guide for everything the console shows, `prompts/CONSOLE.md`: the first line says what it is and what the owner must do in about twelve words, one short line of why, the rest behind *More*. Sessions, summaries and thread notes follow it.
+- Theme hooks: `console.theme.heading_font`, a WOFF2 file next to the config that the steward serves itself, and `console.theme.scanlines` for a faint CRT look.
+- `console.time_zone`: times read as *2 h ago*, *yesterday 21:40* or *Tue 08:15* in the owner's zone.
+
+### Changed
+
+- The console is one conversation: what needs the owner first, then what is in work, then what is done (folded), with the input at the bottom. A thread opens as a chat of its own with the reply input at the bottom; on a wide screen the open threads are listed on the left.
+- A message shows at most two buttons; the rest go into its *⋯* menu. *Approve* and *Deny* always stay in sight.
+- Raw addresses read as chips (*PR #41*), a Bugsink alert is titled with what happened and its id follows in small text, and a long text is summarised with the whole of it behind *More* instead of cut with an ellipsis.
+- Plan news arrives as messages, such as *⏸️ python-web paused: a step failed twice. Retry?*; the Plans box is gone, and *Pause plans* sits in the input's menu.
+- Shortcuts show as chips above the input, and none show for `shortcuts: []`.
+- `sessions.interview_minutes` and `console.time_zone` are required.
+- The security policy supports the 0.4.x line.
+
+### Fixed
+
+- A proposal decided while the console listed the proposals no longer fails the listing.
+
 ## [0.3.0] - 2026-12-04
 
 ### Added
@@ -75,7 +98,8 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 - RetroSpeedLab's configuration and product brief as the worked example.
 - CI with ruff, mypy, pytest and gitleaks, and PyPI trusted publishing on GitHub releases.
 
-[Unreleased]: https://github.com/datenwissenschaften/repo-steward/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/datenwissenschaften/repo-steward/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/datenwissenschaften/repo-steward/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.1.0...v0.2.0

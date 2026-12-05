@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
@@ -27,7 +28,7 @@ PROTOCOL_LEVEL = "error"
 TITLE_LENGTH = 200
 BACKLOG_LINE = 160
 BACKLOG_HEADING = "Older open Bugsink issues, last seen before {since}; each gets a card once it recurs:"
-NOT_RESOLVED = "the check passed, but Bugsink did not resolve the issue: {error}"
+NOT_RESOLVED = "The check passed, but Bugsink did not resolve the issue: {error}"
 
 
 @dataclass(slots=True, frozen=True)
@@ -92,6 +93,10 @@ def plain_summary(issue: Issue) -> str:
 
 def headline(issue: Issue) -> str:
     return f"{issue.short_id} · {issue.level} · {issue.title[:TITLE_LENGTH]}"
+
+
+# the console shows an alert's title and keeps its short id and level small
+HEADLINE = re.compile(r"^(?P<id>\S+ · \S+) · (?P<title>.+)$")
 
 
 # an issue of a server project is fixed on the server, so it never goes to a coding session

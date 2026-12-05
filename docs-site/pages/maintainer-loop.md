@@ -59,9 +59,9 @@ A pull request whose CI fails is closed, its branch deleted, and its thread queu
 
 Between requests, the steward works your [Kanso](https://github.com/datenwissenschaften/kanso) implementation plans through [kanso-runner](https://pypi.org/project/kanso-runner/). A plan is a file `docs/<name>-implementation-plan.md` on `main` with a `## Steps` list; each numbered or bulleted item is one step, and items tagged `(owner)` are left to you. A plan with only a `## Design` gets a first session that splits it into steps.
 
-Every five minutes, when no request waits, no session runs, no quiet window is open and no usage limit holds, the steward takes the next open step and starts a session on it. The session implements exactly that step and removes it from the plan in the same commit. The next step waits until that pull request is merged. A step that fails twice pauses its plan with a card that names the step and the last failure.
+Every five minutes, when no request waits, no session runs, no quiet window is open and no usage limit holds, the steward takes the next open step and starts a session on it. The session implements exactly that step and removes it from the plan in the same commit. The next step waits until that pull request is merged. A step that fails twice pauses its plan with a message, *⏸️ python-web paused: a step failed twice. Retry?*, and the step and the last failure behind *More*. The step in progress shows as a message under *Working on it*.
 
-You steer the plans from the console with three commands, sent like a request:
+You steer the plans from the console with three commands, sent like a request; *Pause plans* and *Resume plans* are also in the input's *⋯* menu:
 
 | Command | Effect |
 | --- | --- |
@@ -73,7 +73,7 @@ With `plans.hold_url` set, the steward asks your backend before each plan sessio
 
 ## Limits and quiet windows
 
-- **Usage limits.** When Claude or Codex reports a usage limit, the sessions pause until its reset plus five minutes, or for an hour when the reset is unknown. Cards show *⏸️ Paused for the usage limit until …*.
+- **Usage limits.** When Claude or Codex reports a usage limit, the sessions pause until its reset plus five minutes, or for an hour when the reset is unknown. A message under *Working on it* says when they start again.
 - **Quiet windows.** `quiet.starts` lists daily start times in UTC, and `quiet.minutes` how long each lasts. No merge and no plan session starts inside one, so a nightly job runs undisturbed. Requests from the console still run.
 
 ## Bugsink alerts

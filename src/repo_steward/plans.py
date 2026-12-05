@@ -9,7 +9,7 @@ from kanso_runner.plans import PLAN_PATH, Progress, chosen, request
 from loguru import logger
 
 from repo_steward.config import QuietWindows, Repository
-from repo_steward.console.lifecycle import REASON_LENGTH, reason_of
+from repo_steward.console.lifecycle import reason_of
 from repo_steward.followups import AGAIN, Outcome
 from repo_steward.github import (
     CI_FAILED,
@@ -37,19 +37,17 @@ HOLD_TIMEOUT_SECONDS = 10.0
 PAUSE = "pause plans"
 RESUME = "resume plans"
 WORK_ON = re.compile(r"^work on (?P<name>[\w-]+)$")
-PAUSED = "⏸️ Plans pause until `resume plans`."
-RESUMED = "▶️ Plans resume."
+PAUSED = "⏸️ Plans paused."
+RESUMED = "▶️ Plans resumed."
 FIRST = "📋 The {name} plan goes first."
 FINISHED = "✅ The {name} plan is finished."
 CLOSED = "{url} was closed without a merge"
-STOPPED = """⏸️ The {name} plan paused: a step failed twice
-{path}, the step:
+STOPPED = """⏸️ {name} paused: a step failed twice. Retry?
+{reason}
 
-{step}
+The step, from {path}:
 
-The last failure: {reason}
-
-Reply in this thread to continue it, or send `work on {name}` to retry it."""
+{step}"""
 
 
 def steered(work: PlanWork, said: str, exists: Callable[[str], bool]) -> str | None:
@@ -102,8 +100,7 @@ class PlanRecord:
         logger.warning(f"Plan {self.work.plan}: the step failed {self.work.failures} times: {reason}")
         if self.work.failures >= FAILURES_ALLOWED and self.work.plan is not None:
             name = self.work.plan
-            shown = reason[:REASON_LENGTH]
-            text = STOPPED.format(name=name, path=PLAN_PATH.format(name=name), step=self.work.step, reason=shown)
+            text = STOPPED.format(name=name, path=PLAN_PATH.format(name=name), step=self.work.step, reason=reason)
             self.inbox.threads.open(new_id(), text, False, True)
             self.work.stopped.append(name)
             self.work.failures = 0

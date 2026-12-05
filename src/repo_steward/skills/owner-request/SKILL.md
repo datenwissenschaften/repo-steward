@@ -16,12 +16,8 @@ If a request is unclear, pick the most likely meaning, do it, and name the assum
 
 ## The answer
 
-The closing answer of the run is the reply in the request's thread of the owner's console, and a push to their phone. The owner reads it between other work.
+The closing answer of the run is the reply in the request's thread of the owner's console, and a push to their phone.
+Write it exactly as the Console section of your brief says: the first line is what it is and what the owner needs to
+do, at most one line of why, the details after that.
 
-- First line: the result, or the one thing the owner must do as an imperative ("Add `UPTIME_URL` to the vault.").
-  Start it with ✅ when nothing is left for the owner.
-- At most three short bullets after it: when it reaches production (the deploy from main, or a deploy the owner
-  runs), and what to watch.
-- At most 300 characters. No process narration, no repetition, no tool names, internal paths, hostnames or secrets.
 - Never say something is live before its deploy, and never call a check passed that did not run.
-- Times in the owner's time zone, as the product brief names it, only when they matter.

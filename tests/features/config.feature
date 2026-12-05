@@ -36,3 +36,21 @@ Feature: One validated configuration
     And a form shortcut's request names the field budget that the form lacks
     When the steward loads the config
     Then it refuses to start, naming budget
+
+  Scenario: The console's look and time zone load with the config
+    Given the vault has set the private values
+    When the steward loads examples/retrospeedlab/steward.yaml
+    Then the console's heading font is the woff2 file beside the config
+    And the console says times in Africa/Johannesburg
+
+  Scenario: A heading font that is no woff2 file stops the steward
+    Given the vault has set the private values
+    And the theme names the heading font fonts/missing.woff2
+    When the steward loads the config
+    Then it refuses to start, naming fonts/missing.woff2
+
+  Scenario: A time zone that does not exist stops the steward
+    Given the vault has set the private values
+    And the console's time zone is Mars/Olympus
+    When the steward loads the config
+    Then it refuses to start, naming Mars/Olympus

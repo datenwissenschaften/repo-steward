@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 
@@ -33,3 +34,8 @@ def config() -> Config:
 @pytest.fixture(autouse=True)
 def every_poll_pages(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(issues, "CHECK_EVERY", timedelta(0))
+
+
+# the steward's loop in a test runs a call at once
+def run_now(work: Callable[[], None]) -> None:
+    work()
