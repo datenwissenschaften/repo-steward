@@ -4,6 +4,12 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-14
+
+### Fixed
+
+- A thread that links a pull request whose repository or pull request is gone from GitHub (HTTP 404 or 410) no longer stops every poll: the pull request counts as closed. Every other GitHub error still raises.
+
 ## [0.5.0] - 2026-12-05
 
 ### Removed
@@ -113,7 +119,8 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 - RetroSpeedLab's configuration and product brief as the worked example.
 - CI with ruff, mypy, pytest and gitleaks, and PyPI trusted publishing on GitHub releases.
 
-[Unreleased]: https://github.com/datenwissenschaften/repo-steward/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/datenwissenschaften/repo-steward/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/datenwissenschaften/repo-steward/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.2.1...v0.3.0

@@ -25,6 +25,8 @@ CI_PASSED = "CI passed"
 CI_FAILED = "CI failed"
 PULL_MERGED = "merged"
 PULL_CLOSED = "closed"
+PULL_GONE = "no longer on GitHub"
+PULL_MISSING = (httpx.codes.NOT_FOUND, httpx.codes.GONE)
 PULL_SECONDS = 300
 PULLS_KEPT = 256
 FINISHED_KEPT = 4096
@@ -115,7 +117,10 @@ def pull_state(token: str, repository: str, number: str) -> PullState:
 def read_pull_state(token: str, repository: str, number: str) -> PullState:
     with client(token) as github:
         response = github.get(f"/repos/{repository}/pulls/{number}")
-        response.raise_for_status()
+    # a deleted repository or pull request will never change again, so it reads as closed
+    if response.status_code in PULL_MISSING:
+        return PULL_GONE, PULL_CLOSED, None
+    response.raise_for_status()
     pull = response.json()
     if pull["merged"]:
         return pull["title"], PULL_MERGED, pull["merged_at"]
