@@ -189,3 +189,26 @@ def test_a_merged_pull_request_is_read_from_github_once(monkeypatch: pytest.Monk
         github.open_states.clear()
 
     assert asked == [f"/repos/{REPOSITORY}/pulls/41"]
+
+
+@pytest.mark.parametrize("status", [httpx.codes.NOT_FOUND, httpx.codes.GONE])
+def test_a_pull_request_whose_repository_is_gone_counts_as_closed(
+    monkeypatch: pytest.MonkeyPatch, status: httpx.codes
+) -> None:
+    def client(token: str) -> httpx.Client:
+        return httpx.Client(base_url=API_URL, transport=httpx.MockTransport(lambda _: httpx.Response(status)))
+
+    monkeypatch.setattr(github, "client", client)
+
+    assert github.read_pull_state("token", REPOSITORY, "18") == (github.PULL_GONE, github.PULL_CLOSED, None)
+
+
+def test_any_other_error_reading_a_pull_request_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    def client(token: str) -> httpx.Client:
+        respond = httpx.MockTransport(lambda _: httpx.Response(httpx.codes.INTERNAL_SERVER_ERROR))
+        return httpx.Client(base_url=API_URL, transport=respond)
+
+    monkeypatch.setattr(github, "client", client)
+
+    with pytest.raises(httpx.HTTPStatusError):
+        github.read_pull_state("token", REPOSITORY, "18")
