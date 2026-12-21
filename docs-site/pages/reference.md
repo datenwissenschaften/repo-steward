@@ -21,7 +21,7 @@ One YAML file, validated once at start. Every key below is required: there are n
 | `name` | `owner/repo` | The GitHub repository the steward maintains |
 | `owner` | string | A GitHub login: its open issues with `issue_label` become instructions every session reads first |
 | `issue_label` | string | The label that marks those issues, for example `maintainer` |
-| `branch_prefix` | string ending in `/` | The prefix of the steward's branches, for example `maintainer/`. The merge gate only looks at pull requests from these branches |
+| `branch_prefix` | string ending in `/` | The prefix of the steward's branches, for example `maintainer/`. The steward's own pull requests come from these branches; the merge gate also merges green pull requests from the repository's other branches, never from forks |
 | `owner_paths` | list, at least one | Path prefixes, such as `.github/` or `deploy/`: a pull request that touches one waits for your merge |
 | `rules` | path | The rules file on `main`, usually `AGENTS.md`. Its `## Checks` section lists every command in backticks that a commit must pass |
 | `brief` | path | The product brief in the repository: what the product is, its signals, and what matters most |

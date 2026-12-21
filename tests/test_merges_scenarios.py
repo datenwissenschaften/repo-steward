@@ -5,13 +5,13 @@ from typing import Any
 import pytest
 from pytest_bdd import given, scenarios, then, when
 
-from repo_steward.console.lifecycle import MERGED_NOTE
+from repo_steward.console.lifecycle import CONFLICT_NOTE, MERGED_NOTE
 from repo_steward.inbox import Inbox
-from repo_steward.merges import OWNER_MERGE_NOTE, Merges
+from repo_steward.merges import OTHER_WAITS, OWNER_MERGE_NOTE, Merges
 from tests.test_inbox import PULL_REQUEST, notes
-from tests.test_merges import GREEN, PULL, RED, FakeGithub, checked, held, watcher
+from tests.test_merges import GREEN, OTHER, PULL, RED, FakeGithub, checked, held, watcher
 
-scenarios("merges.feature")
+scenarios("merges.feature", "other_pulls.feature")
 
 Desk = dict[str, Any]
 
@@ -24,6 +24,17 @@ def desk(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Desk:
 @given("the steward opened a pull request for the owner's thread")
 def opened(desk: Desk) -> None:
     desk["github"] = FakeGithub(desk["monkeypatch"], [])
+
+
+@given("another session opened a pull request from the branch fix/search-silence")
+def other_opened(desk: Desk) -> None:
+    desk["github"] = FakeGithub(desk["monkeypatch"], [])
+    desk["github"].pull = OTHER
+
+
+@given("the pull request conflicts with main, so CI never ran")
+def conflicting(desk: Desk) -> None:
+    desk["github"].mergeable = False
 
 
 @given("CI passed")
@@ -63,6 +74,12 @@ def check(desk: Desk) -> None:
     desk["inbox"], desk["watch"] = owner_inbox, watch
 
 
+@when("the steward checks its pull requests twice")
+def check_twice(desk: Desk) -> None:
+    check(desk)
+    checked(desk["watch"])
+
+
 @then("the pull request is merged and its thread is told")
 def merged(desk: Desk) -> None:
     assert desk["github"].merged == [7]
@@ -88,3 +105,40 @@ def owner_told(desk: Desk) -> None:
     checked(desk["watch"])
     note = OWNER_MERGE_NOTE.format(url=PULL_REQUEST, paths=".github/workflows/ci.yml")
     assert notes(desk["inbox"], "101").count(note) == 1
+
+
+@then("the pull request is closed and the thread is queued again to start from the current main")
+def started_again(desk: Desk) -> None:
+    owner_inbox: Inbox = desk["inbox"]
+    [request] = owner_inbox.state.pending
+    assert desk["github"].closed == [7] and desk["github"].merged == []
+    assert desk["github"].deleted == ["maintainer/2026-11-24T1500"]
+    assert "conflicts with main" in request.text and "current main" in request.text
+    assert CONFLICT_NOTE.format(url=PULL_REQUEST) in notes(owner_inbox, "101")
+
+
+@then("the other pull request is merged")
+def other_merged(desk: Desk) -> None:
+    assert desk["github"].merged == [9] and desk["github"].deleted == ["fix/search-silence"]
+
+
+@then("the other pull request stays open")
+def other_open(desk: Desk) -> None:
+    assert desk["github"].merged == [] and desk["github"].closed == [] and desk["github"].deleted == []
+
+
+def shown(desk: Desk) -> list[str]:
+    owner_inbox: Inbox = desk["inbox"]
+    return [note.text for note in owner_inbox.state.notices]
+
+
+@then("the console says once that it conflicts with main")
+def told_conflict(desk: Desk) -> None:
+    assert shown(desk) == [OTHER_WAITS.format(url=OTHER["html_url"], reason="it conflicts with main")]
+
+
+@then("the console says once that its CI failed")
+def told_red(desk: Desk) -> None:
+    assert shown(desk) == [
+        OTHER_WAITS.format(url=OTHER["html_url"], reason="its CI failed: CI https://github.com/x/runs/1")
+    ]

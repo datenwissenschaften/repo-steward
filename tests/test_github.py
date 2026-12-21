@@ -212,3 +212,38 @@ def test_any_other_error_reading_a_pull_request_raises(monkeypatch: pytest.Monke
 
     with pytest.raises(httpx.HTTPStatusError):
         github.read_pull_state("token", REPOSITORY, "18")
+
+
+def test_open_pull_requests_are_every_branch_of_the_repository_but_never_a_fork(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    listed = [
+        {**pull(REPOSITORY, "maintainer/2026-12-21T1200"), "number": 1},
+        {**pull(REPOSITORY, "fix/search-silence"), "number": 2},
+        {**pull("attacker/core", "fix/search-silence"), "number": 3},
+        {**pull(None, "fix/gone"), "number": 4},
+    ]
+
+    def client(token: str) -> httpx.Client:
+        return httpx.Client(base_url=API_URL, transport=httpx.MockTransport(lambda _: httpx.Response(200, json=listed)))
+
+    monkeypatch.setattr(github, "client", client)
+
+    assert [found["number"] for found in github.open_pulls("token", REPOSITORY)] == [1, 2]
+    assert [found["number"] for found in github.own_pulls("token", REPOSITORY, "maintainer/")] == [1]
+
+
+@pytest.mark.parametrize("answer", [True, False, None])
+def test_a_pull_request_reads_as_mergeable_conflicting_or_not_known_yet(
+    monkeypatch: pytest.MonkeyPatch, answer: bool | None
+) -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == f"/repos/{REPOSITORY}/pulls/7"
+        return httpx.Response(200, json={"number": 7, "mergeable": answer})
+
+    def client(token: str) -> httpx.Client:
+        return httpx.Client(base_url=API_URL, transport=httpx.MockTransport(respond))
+
+    monkeypatch.setattr(github, "client", client)
+
+    assert github.mergeable("token", REPOSITORY, 7) is answer

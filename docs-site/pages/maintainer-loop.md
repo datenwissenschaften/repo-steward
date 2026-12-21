@@ -44,13 +44,17 @@ Every commit is Claude's, a Bugsink fix included. A commit that passes is pushed
 
 ## The merge gate
 
-Every two minutes the steward looks at its own open pull requests, those whose branch starts with `branch_prefix`. It squash-merges one and deletes its branch only when:
+Every two minutes the steward looks at every open pull request from a branch of the repository itself: its own, whose branch starts with `branch_prefix`, and any other, for example one a local Claude session opened. A pull request from a fork is never merged. It squash-merges one and deletes its branch only when:
 
 - **CI passed** on its head commit;
 - **no quiet window** is open;
 - **no owner path** is touched. A pull request that changes a path starting with one of `repository.owner_paths`, such as `.github/` or `deploy/`, waits for your merge, and its thread says so.
 
-A pull request whose CI fails is closed, its branch deleted, and its thread queued again with the failed steps' logs, so the next session fixes the cause. When the failure has nothing to do with the change, the session is told to fix the tests or the CI setup instead.
+A pull request of its own whose CI fails is closed, its branch deleted, and its thread queued again with the failed steps' logs, so the next session fixes the cause. When the failure has nothing to do with the change, the session is told to fix the tests or the CI setup instead.
+
+One of its own that conflicts with `main` is handled the same way: GitHub runs no CI for it, so it would wait forever. It is closed, its branch deleted, and its thread queued again to start from the current `main`, keeping what `main` already has.
+
+Any other pull request is never closed: it is not the steward's work. When it is red or conflicts with `main`, the console's notices say so once, with the pull request's link.
 
 ## Plans
 
