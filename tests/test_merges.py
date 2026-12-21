@@ -16,18 +16,26 @@ from tests.conftest import TABLE, example
 from tests.test_inbox import PULL_REQUEST, inbox, notes
 
 REPOSITORY = "RetroSpeedLab/retro-speedlab-core"
-HEAD = {"sha": "abc123", "ref": "maintainer/2026-11-24T1500"}
+SAME = {"full_name": REPOSITORY}
+HEAD = {"sha": "abc123", "ref": "maintainer/2026-11-24T1500", "repo": SAME}
 MERGED_COMMIT = "0123456789abcdef0123456789abcdef01234567"
 PULL = {
     "number": 7,
     "html_url": PULL_REQUEST,
-    "base": {"sha": "fed987"},
+    "base": {"sha": "fed987", "repo": SAME},
     "head": HEAD,
     "body": "Fixed.",
 }
 VACUUM = "vacuum-journal (`/usr/bin/journalctl --vacuum-size={size}`)"
 RED = {"name": "CI", "conclusion": "failure", "html_url": "https://github.com/x/runs/1"}
 GREEN = {"name": "CI", "conclusion": "success", "html_url": "https://github.com/x/runs/2"}
+OTHER = {
+    "number": 9,
+    "html_url": "https://github.com/RetroSpeedLab/retro-speedlab-core/pull/9",
+    "base": {"sha": "fed987", "repo": SAME},
+    "head": {"sha": "def456", "ref": "fix/search-silence", "repo": SAME},
+    "body": "A local session's fix.",
+}
 
 
 class FakeGithub:
@@ -36,7 +44,9 @@ class FakeGithub:
         self.pull: dict[str, Any] = PULL
         self.merged: list[int] = []
         self.deleted: list[str] = []
-        monkeypatch.setattr(merges, "own_pulls", self.own_pulls)
+        monkeypatch.setattr(merges, "open_pulls", self.open_pulls)
+        monkeypatch.setattr(merges, "mergeable", self.is_mergeable)
+        self.mergeable: bool | None = True
         monkeypatch.setattr(merges, "workflow_runs", self.workflow_runs)
         monkeypatch.setattr(merges, "merge", self.merge)
         monkeypatch.setattr(merges, "delete_branch", self.delete_branch)
@@ -60,8 +70,11 @@ class FakeGithub:
     def failure_logs(self, token: str, repository: str, runs: list[dict[str, Any]]) -> str:
         return f"{repository}: E   java.lang.OutOfMemoryError: Java heap space"
 
-    def own_pulls(self, token: str, repository: str, prefix: str) -> list[dict[str, Any]]:
+    def open_pulls(self, token: str, repository: str) -> list[dict[str, Any]]:
         return [self.pull]
+
+    def is_mergeable(self, token: str, repository: str, number: int) -> bool | None:
+        return self.mergeable
 
     def workflow_runs(self, token: str, repository: str, sha: str) -> list[dict[str, Any]]:
         return self.runs

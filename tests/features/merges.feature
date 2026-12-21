@@ -26,6 +26,11 @@ Feature: CI decides, the owner keeps the keys
     When the steward checks its pull requests
     Then the pull request is closed and the thread is queued again with the log
 
+  Scenario: A pull request that conflicts with main starts again from the current main
+    Given the pull request conflicts with main, so CI never ran
+    When the steward checks its pull requests
+    Then the pull request is closed and the thread is queued again to start from the current main
+
   Scenario: The owner's paths wait for the owner's merge
     Given CI passed
     And the pull request changes .github/workflows/ci.yml

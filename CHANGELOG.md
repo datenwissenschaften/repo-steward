@@ -4,6 +4,17 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-21
+
+### Added
+
+- The merge gate merges every green pull request from a branch of the repository, not only the steward's own; for example one a local Claude session opened. Pull requests from forks are never merged, and owner paths and quiet windows apply as before. When such a pull request is red or conflicts with `main`, the console's notices say so once; the steward never closes it.
+
+### Fixed
+
+- A pull request of the steward's that conflicts with `main` no longer waits forever. GitHub runs no CI for it, which read as "CI running". It is now closed and its thread queued again to start from the current `main`, like a red one.
+- A merge that GitHub refuses is logged instead of passing silently.
+
 ## [0.5.1] - 2026-12-14
 
 ### Fixed

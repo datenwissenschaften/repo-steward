@@ -68,18 +68,34 @@ def open_pull_request(token: str, repository: str, branch: str, title: str, body
     return found
 
 
+# a fork's branch is someone else's code, so the gate never merges it
+def same_repository(pull: dict[str, Any]) -> bool:
+    head = pull["head"]["repo"]
+    return head is not None and bool(head["full_name"] == pull["base"]["repo"]["full_name"])
+
+
 def own(pull: dict[str, Any], prefix: str) -> bool:
-    head = pull["head"]
-    if head["repo"] is None or head["repo"]["full_name"] != pull["base"]["repo"]["full_name"]:
-        return False
-    return bool(head["ref"].startswith(prefix))
+    return same_repository(pull) and bool(pull["head"]["ref"].startswith(prefix))
 
 
-def own_pulls(token: str, repository: str, prefix: str) -> list[dict[str, Any]]:
+def open_pulls(token: str, repository: str) -> list[dict[str, Any]]:
     with client(token) as github:
         response = github.get(f"/repos/{repository}/pulls", params={"state": "open", "per_page": PAGE_SIZE})
         response.raise_for_status()
-    return [pull for pull in response.json() if own(pull, prefix)]
+    return [pull for pull in response.json() if same_repository(pull)]
+
+
+def own_pulls(token: str, repository: str, prefix: str) -> list[dict[str, Any]]:
+    return [pull for pull in open_pulls(token, repository) if own(pull, prefix)]
+
+
+# None while GitHub still computes it; a conflicting pull request gets no pull_request CI runs at all
+def mergeable(token: str, repository: str, number: int) -> bool | None:
+    with client(token) as github:
+        response = github.get(f"/repos/{repository}/pulls/{number}")
+        response.raise_for_status()
+    found: bool | None = response.json()["mergeable"]
+    return found
 
 
 def workflow_runs(token: str, repository: str, sha: str) -> list[dict[str, Any]]:
