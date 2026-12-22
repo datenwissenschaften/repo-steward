@@ -9,7 +9,6 @@ from kanso_runner.plans import PLAN_PATH, Progress, chosen, open_steps, request
 from loguru import logger
 
 from repo_steward.config import QuietWindows, Repository
-from repo_steward.console.lifecycle import reason_of
 from repo_steward.followups import AGAIN, Outcome
 from repo_steward.github import (
     CI_FAILED,
@@ -27,6 +26,7 @@ from repo_steward.github import (
 from repo_steward.inbox import Inbox
 from repo_steward.limits import UsageLimit
 from repo_steward.merges import WORK_AGAIN, failures
+from repo_steward.notes import reason_of
 from repo_steward.sessions import RUN_FAILED, Sessions
 from repo_steward.state import Stop, new_id, stamp
 
@@ -115,7 +115,7 @@ class PlanRecord:
             name = self.work.plan
             text = STOPPED.format(name=name, path=PLAN_PATH.format(name=name), step=self.work.step, reason=reason)
             thread = new_id()
-            self.inbox.threads.open(thread, text, False, True)
+            self.inbox.threads.open(thread, text, False, None)
             self.work.stopped.append(Stop(name, thread, stamp()))
             self.work.failures = 0
         self.save()

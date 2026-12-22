@@ -10,27 +10,27 @@ from claude_agent_sdk import McpServerConfig
 from loguru import logger
 
 from repo_steward.agent import SKILLS, install_skills, options, work
-from repo_steward.backend import Backend
 from repo_steward.bugsink import ALLOWED_TOOLS, SERVER_NAME, Bugsink, bugsink_server
 from repo_steward.config import Config
+from repo_steward.discord import Channel
 from repo_steward.environment import (
     BACKEND_KEY,
     BUGSINK_TOKEN,
+    DISCORD_TOKEN,
     GITHUB_TOKEN,
     LOG_LEVEL,
     WORKSPACE,
     secret,
     setup_logging,
 )
+from repo_steward.escalations import ALLOWED_TOOLS as ESCALATION_TOOLS
+from repo_steward.escalations import SERVER_NAME as ESCALATION_SERVER
+from repo_steward.escalations import escalation_server
 from repo_steward.followups import Outcome
 from repo_steward.github import open_pull_request
-from repo_steward.interviews import ALLOWED_TOOLS as INTERVIEW_TOOLS
-from repo_steward.interviews import SERVER_NAME as INTERVIEW_SERVER
-from repo_steward.interviews import Interviews, interview_server
 from repo_steward.ops import SERVER_NAME as OPS_SERVER
 from repo_steward.ops import Ops, host_ops, merged_table, ops_server, tool_names
 from repo_steward.prompt import render
-from repo_steward.proposals import Proposals
 from repo_steward.repos import (
     ROOT,
     STOP_LEFTOVERS,
@@ -57,7 +57,6 @@ REPORTS_DIR = "reports"
 MIRRORS_DIR = "mirrors"
 LOGS_DIR = "logs"
 LOCK_FILE = ".lock"
-PROPOSALS_DIR = "proposals"
 CLAUDE_FOOTER = "\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"
 ISSUE_SESSION = """
 
@@ -85,19 +84,8 @@ class Proposed:
         self.pull_requests.append(url)
 
 
-# where a session reports: the thread its ops steps, proposals and interviews belong to, and how a line reaches it
-@dataclass(slots=True, frozen=True)
-class Where:
-    thread: str | None
-    say: Callable[[str], object]
-    interviews: Interviews | None
-
-    @property
-    def interviewing(self) -> bool:
-        return self.thread is not None and self.interviews is not None
-
-
-NOWHERE = Where(None, logger.info, None)
+# how a session's ops steps reach the owner: the thread of its request, or only the log
+Say = Callable[[str], object]
 
 
 def repo_of(config: Config, workspace: Path, checks: tuple[str, ...]) -> Repo:
@@ -153,29 +141,27 @@ def propose(repo: Repo, token: str, branch: str, report: Path, fixes: str, envir
     return found
 
 
-def servers(config: Config, bugsink: Bugsink | None, ops: Ops | None, where: Where) -> dict[str, McpServerConfig]:
-    found: dict[str, McpServerConfig] = {}
-    if where.thread is not None and where.interviews is not None:
-        found[INTERVIEW_SERVER] = interview_server(where.interviews, where.thread)
+def servers(config: Config, bugsink: Bugsink | None, ops: Ops | None) -> dict[str, McpServerConfig]:
+    channel = Channel(secret(DISCORD_TOKEN), config.discord, httpx.HTTPTransport())
+    found: dict[str, McpServerConfig] = {ESCALATION_SERVER: escalation_server(channel)}
     if bugsink is not None:
         found[SERVER_NAME] = bugsink_server(bugsink)
     if ops is not None:
-        backend = Backend(config.backend.url, secret(BACKEND_KEY))
-        found[OPS_SERVER] = ops_server(ops, Proposals(WORKSPACE / PROPOSALS_DIR), backend, where.thread)
+        found[OPS_SERVER] = ops_server(ops)
     return found
 
 
 def claude_session(
-    config: Config, token: str, request: str, paths: tuple[Path, Path], bugsink: Bugsink | None, where: Where
+    config: Config, token: str, request: str, paths: tuple[Path, Path], bugsink: Bugsink | None, say: Say
 ) -> str | None:
     cwd, report = paths
     readable = (*config.sessions.readable, report.parent)
     ops = None
     if config.ops is not None:
-        ops = host_ops(merged_table(token, config.repository.name, config.ops.table), where.say)
-    tools = [*(ALLOWED_TOOLS if bugsink is not None else []), *([] if ops is None else tool_names(ops.table))]
-    tools += INTERVIEW_TOOLS if where.interviewing else []
-    agent_options = options(config, cwd, readable, servers(config, bugsink, ops, where), tools)
+        ops = host_ops(merged_table(token, config.repository.name, config.ops.table), say)
+    tools = [*ESCALATION_TOOLS, *(ALLOWED_TOOLS if bugsink is not None else [])]
+    tools += [] if ops is None else tool_names(ops.table)
+    agent_options = options(config, cwd, readable, servers(config, bugsink, ops), tools)
     return asyncio.run(work(request, agent_options, config.sessions.minutes))
 
 
@@ -189,7 +175,7 @@ def bugsink_of(config: Config) -> Bugsink | None:
     return None if config.bugsink is None else Bugsink(config.bugsink, secret(BUGSINK_TOKEN))
 
 
-def session(config: Config, stamp: str, message: str | None, where: Where, issue: str | None) -> Outcome:
+def session(config: Config, stamp: str, message: str | None, say: Say, issue: str | None) -> Outcome:
     token = secret(GITHUB_TOKEN)
     bugsink = bugsink_of(config)
     branch = f"{config.repository.branch_prefix}{stamp}"
@@ -199,10 +185,10 @@ def session(config: Config, stamp: str, message: str | None, where: Where, issue
     cwd = WORKSPACE / AGENT_DIR / REPOS_DIR
     product = None if config.repository.skills is None else repo.path / config.repository.skills
     install_skills(SKILLS, product, cwd)
-    request = render(config, repo, token, message, report, where.interviewing)
+    request = render(config, repo, token, message, report)
     if issue is not None and bugsink is not None:
         request += took_on(bugsink, issue)
-    summary = claude_session(config, token, request, (cwd, report), bugsink, where)
+    summary = claude_session(config, token, request, (cwd, report), bugsink, say)
     agent_run(ROOT, *STOP_LEFTOVERS)
     fixed = [] if bugsink is None else list(dict.fromkeys(bugsink.fixed))
     fixes = "".join(f"\n\nBugsink: {issue}" for issue in fixed)
@@ -212,7 +198,7 @@ def session(config: Config, stamp: str, message: str | None, where: Where, issue
     return Outcome(tuple(found.pull_requests), tuple(found.dropped), summary)
 
 
-def maintain(config: Config, message: str | None, where: Where, issue: str | None) -> Outcome | None:
+def maintain(config: Config, message: str | None, say: Say, issue: str | None) -> Outcome | None:
     for directory in (MIRRORS_DIR, LOGS_DIR):
         (WORKSPACE / directory).mkdir(parents=True, exist_ok=True)
     with (WORKSPACE / LOCK_FILE).open("w") as lock:
@@ -223,4 +209,4 @@ def maintain(config: Config, message: str | None, where: Where, issue: str | Non
             return None
         stamp = datetime.now(UTC).strftime(STAMP)
         setup_logging(LOG_LEVEL, WORKSPACE / LOGS_DIR / f"{stamp}.log")
-        return session(config, stamp, message, where, issue)
+        return session(config, stamp, message, say, issue)

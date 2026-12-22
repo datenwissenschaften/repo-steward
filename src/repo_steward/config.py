@@ -2,22 +2,15 @@ import os
 import re
 from datetime import datetime, time, timedelta
 from pathlib import Path
-from string import Formatter
-from typing import Annotated, Any, Literal
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 REFERENCE = re.compile(r"\$\{(\w+)\}")
 REPOSITORY = r"^[\w.-]+/[\w.-]+$"
-COLOR = r"^#[0-9a-fA-F]{6}$"
-FIELD_NAME = r"^[a-z][a-z0-9_]*$"
-# the action that sends a form carries its shortcut's index under this name, next to the fields
-SHORTCUT = "shortcut"
-# a relative path in the config is relative to the config file's folder, which loading passes as this context
-FOLDER = "folder"
-FONT_SUFFIX = ".woff2"
+SNOWFLAKE = r"^\d+$"
 
 
 class Section(BaseModel):
@@ -57,8 +50,6 @@ class Sessions(Section):
     summary_model: str
     minutes: int = Field(gt=0)
     poll_seconds: int = Field(gt=0)
-    # how long a session waits for the owner's answers to its interview before it goes on with its recommendation
-    interview_minutes: int = Field(gt=0)
     readable: tuple[Path, ...]
 
 
@@ -88,78 +79,13 @@ class Plans(Section):
     hold_url: str | None
 
 
-class Theme(Section):
-    scheme: Literal["light", "dark"]
-    accent: str = Field(pattern=COLOR)
-    on_accent: str = Field(pattern=COLOR)
-    background: str = Field(pattern=COLOR)
-    surface: str = Field(pattern=COLOR)
-    text: str = Field(pattern=COLOR)
-    # the font of headings and buttons, a .woff2 file the steward serves itself
-    heading_font: Path | None
-    scanlines: bool
-
-    @field_validator("heading_font")
-    @classmethod
-    def font_file(cls, font: Path | None, info: ValidationInfo) -> Path | None:
-        if font is None:
-            return None
-        if not font.is_absolute():
-            if info.context is None or FOLDER not in info.context:
-                raise ValueError(f"the heading font {font} is relative, but no config folder was given")
-            font = info.context[FOLDER] / font
-        if font.suffix != FONT_SUFFIX or not font.is_file():
-            raise ValueError(f"the heading font {font} is no {FONT_SUFFIX} file")
-        return font
-
-
-class TextInput(Section):
-    kind: Literal["text", "long_text"]
-    name: str = Field(pattern=FIELD_NAME)
-    label: str
-
-
-class ChoiceInput(Section):
-    kind: Literal["choice"]
-    name: str = Field(pattern=FIELD_NAME)
-    label: str
-    options: tuple[str, ...] = Field(min_length=1)
-
-
-class FormShortcut(Section):
-    kind: Literal["form"]
-    label: str
-    fields: tuple[Annotated[TextInput | ChoiceInput, Field(discriminator="kind")], ...] = Field(min_length=1)
-    request: str
-
-    @model_validator(mode="after")
-    def fillable(self) -> "FormShortcut":
-        names = [field.name for field in self.fields]
-        if SHORTCUT in names or len(set(names)) != len(names):
-            raise ValueError(f"the fields of {self.label} need unique names other than {SHORTCUT}")
-        named = {name for _, name, _, _ in Formatter().parse(self.request) if name is not None}
-        if lacking := sorted(named - set(names)):
-            raise ValueError(f"the request of {self.label} names {', '.join(lacking)}, which the form lacks")
-        return self
-
-
-class ReportShortcut(Section):
-    kind: Literal["report"]
-    label: str
-    url: str = Field(pattern=r"^https://")
-    key_env: str = Field(pattern=r"^[A-Z][A-Z0-9_]*$")
-
-
-Shortcut = Annotated[FormShortcut | ReportShortcut, Field(discriminator="kind")]
-
-
-class Console(Section):
-    url: str = Field(pattern=r"^https://[\w.-]+(:\d+)?$")
-    owner: str = Field(pattern=r"^\d+$")
-    theme: Theme | None
-    # the owner's time zone: the console says older times in it
+class Discord(Section):
+    # the owner's channel: requests come in there, the digest and the steward's escalations go out
+    channel: str = Field(pattern=SNOWFLAKE)
+    owner: str = Field(pattern=SNOWFLAKE)
     time_zone: ZoneInfo
-    shortcuts: tuple[Shortcut, ...]
+    # the local hour of the daily digest, in the owner's time zone
+    digest_hour: int = Field(ge=0, le=23)
 
 
 class Bugsink(Section):
@@ -179,7 +105,7 @@ class Config(Section):
     quiet: QuietWindows
     backend: Backend
     plans: Plans
-    console: Console
+    discord: Discord
     bugsink: Bugsink | None
     ops: Ops | None
 
@@ -203,4 +129,4 @@ def expanded(value: Any, environment: dict[str, str]) -> Any:
 
 def load_config(path: Path) -> Config:
     document = yaml.safe_load(path.read_text(encoding="utf-8"))
-    return Config.model_validate(expanded(document, dict(os.environ)), context={FOLDER: path.parent})
+    return Config.model_validate(expanded(document, dict(os.environ)))

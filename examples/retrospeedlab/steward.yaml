@@ -25,8 +25,6 @@ sessions:
   summary_model: haiku
   minutes: 90
   poll_seconds: 30
-  # a session's interview waits this long for the owner, then goes on with its recommendation
-  interview_minutes: 20
   # the runner's search folders, mounted read-only into the container
   readable:
     - /signals/working
@@ -39,22 +37,12 @@ backend:
   record_runs: true
 plans:
   hold_url: https://api.retrospeedlab.com/autonomy/switch
-# the owner's console on its own vhost; only the owner's Discord account signs in
-console:
-  url: https://steward.retrospeedlab.com
+# the owner's Discord channel: requests in, answers in their threads, one digest a day and the escalations out
+discord:
+  channel: ${DISCORD_STEWARD_CHANNEL}
   owner: ${DISCORD_OWNER_ID}
-  # RetroSpeedLab's look: brass on ink, pixel headings and a faint CRT, like the Ask me anything cabinet
-  theme:
-    scheme: dark
-    accent: "#e6b85c"
-    on_accent: "#120f12"
-    background: "#120f12"
-    surface: "#1d171c"
-    text: "#fff8e8"
-    heading_font: fonts/Silkscreen-Regular.woff2
-    scanlines: true
   time_zone: Africa/Johannesburg
-  shortcuts: []
+  digest_hour: 8
 bugsink:
   url: ${BUGSINK_API_BASE}
   team: ${BUGSINK_TEAM_ID}

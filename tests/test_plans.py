@@ -10,13 +10,12 @@ from repo_steward import plans
 from repo_steward.config import QuietWindows
 from repo_steward.followups import Outcome
 from repo_steward.github import PULL_CLOSED, PULL_MERGED, PullState
-from repo_steward.inbox import Inbox
 from repo_steward.limits import CLAUDE, UsageLimit
 from repo_steward.plans import FINISHED, FIRST, PAUSED, RESUMED, STOPPED, Plans
 from repo_steward.sessions import Sessions
 from repo_steward.state import Request, Stop, load_state, stamp
 from tests.conftest import example
-from tests.test_inbox import Pushes
+from tests.fake_discord import CHANNEL, FakeDiscord
 
 SUITE_PLAN = """# retro-speedlab-suite: implementation plan
 
@@ -113,12 +112,12 @@ def quiet(hours: int) -> QuietWindows:
 
 class Runner:
     def __init__(self, tmp_path: Path, texts: dict[str, str], outcome: Outcome | None) -> None:
-        self.pushes = Pushes()
-        self.inbox = Inbox(tmp_path, lambda text: self.plans.command(text), self.pushes)
+        self.discord = FakeDiscord()
+        self.inbox = self.discord.inbox(tmp_path, example(), lambda text: self.plans.command(text))
         self.texts = texts
         self.requests: list[str] = []
         self.outcome = outcome
-        self.sessions = Sessions(self.inbox, self.request, lambda: self.plans.busy(), lambda thread: None)
+        self.sessions = Sessions(self.inbox, self.request, lambda: self.plans.busy())
         self.held = False
         repository = example().repository
         self.plans = Plans(self.sessions, repository, quiet(-2), "token", self.read, self.start, lambda: self.held)
@@ -144,7 +143,16 @@ class Runner:
 
 
 def notices(runner: Runner) -> list[str]:
-    return [notice.text for notice in runner.inbox.state.notices]
+    return [line for lines in runner.inbox.digest.day.lines.values() for line in lines]
+
+
+def replies(runner: Runner) -> list[str]:
+    return runner.discord.said(CHANNEL)
+
+
+def says(runner: Runner, text: str) -> None:
+    runner.discord.next += 1
+    runner.inbox.ask(str(runner.discord.next), text)
 
 
 def test_an_idle_maintainer_works_the_next_step_and_waits_for_its_pull_request(
@@ -207,7 +215,7 @@ def test_a_usage_limit_pauses_every_session(monkeypatch: pytest.MonkeyPatch, tmp
     runner = Runner(tmp_path, {"suite": SUITE_PLAN}, None)
     runner.poll()
 
-    assert runner.sessions.paused() == datetime(2099, 1, 1, tzinfo=UTC)
+    assert runner.sessions.paused_until == datetime(2099, 1, 1, tzinfo=UTC)
     assert runner.plans.work.failures == 0
 
 
@@ -226,7 +234,7 @@ def test_a_step_that_fails_twice_pauses_its_plan_in_a_thread_and_the_next_plan_g
     )
     [(thread, opened)] = runner.inbox.threads.known.items()
     assert (opened.text, opened.alert) == (text, False)
-    assert [push[:2] for push in runner.pushes] == [(thread, text.splitlines()[0])]
+    assert runner.discord.posted == []
     assert [(stop.name, stop.thread) for stop in load_state(runner.inbox.path).plans.stopped] == [("suite", thread)]
 
     runner.poll()
@@ -277,17 +285,17 @@ def test_a_deleted_plan_is_announced_as_finished_once(monkeypatch: pytest.Monkey
     ("said", "answer", "paused"),
     [("Pause plans", PAUSED, True), ("resume plans", RESUMED, False)],
 )
-def test_the_owner_pauses_and_resumes_plans_from_the_console(
+def test_the_owner_pauses_and_resumes_plans_from_discord(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, said: str, answer: str, paused: bool
 ) -> None:
     FakeGithub(monkeypatch)
     runner = Runner(tmp_path, {}, DONE)
-    runner.inbox.ask(said)
+    says(runner, said)
 
     assert runner.inbox.state.pending == []
     assert load_state(runner.inbox.path).plans.paused is paused
-    [notice] = notices(runner)
-    assert answer in notice
+    [reply] = replies(runner)
+    assert answer in reply
 
 
 def test_work_on_a_plan_moves_it_first_and_lifts_its_pause(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -295,9 +303,9 @@ def test_work_on_a_plan_moves_it_first_and_lifts_its_pause(monkeypatch: pytest.M
     github.files = {"docs/music-ab-implementation-plan.md"}
     runner = Runner(tmp_path, {"suite": SUITE_PLAN, "music-ab": DESIGN_PLAN}, DONE)
     runner.plans.work.stopped = [Stop("music-ab", "5a5a5a5a", stamp())]
-    runner.inbox.ask("work on music-ab")
-    runner.inbox.ask("work on the HUD")
+    says(runner, "work on music-ab")
+    says(runner, "work on the HUD")
 
     assert [request.text for request in runner.inbox.state.pending] == ["work on the HUD"]
     assert (runner.plans.work.first, runner.plans.work.stopped) == ("music-ab", [])
-    assert notices(runner) == [FIRST.format(name="music-ab")]
+    assert replies(runner) == [FIRST.format(name="music-ab")]

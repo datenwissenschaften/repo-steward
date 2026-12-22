@@ -11,6 +11,7 @@ EXAMPLE = Path(__file__).parents[1] / "examples" / "retrospeedlab" / "steward.ya
 TABLE = Path(__file__).with_name("fixtures") / "verbs.toml"
 PRIVATE = {
     "DISCORD_OWNER_ID": "1100000000000000002",
+    "DISCORD_STEWARD_CHANNEL": "1100000000000000003",
     "BUGSINK_API_BASE": "https://bugs.example.com/api/canonical/0",
     "BUGSINK_TEAM_ID": "team",
 }

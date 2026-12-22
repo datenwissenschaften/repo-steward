@@ -14,7 +14,6 @@ from loguru import logger
 ID_BYTES = 4
 OWNER_REQUEST = "owner"
 ALERT = "alert"
-VERIFY = "verify"
 # repo-steward 0.4 kept only the names of paused plans; their threads opened with the plan's name
 OLD_STOP = re.compile(r"^⏸️ (?:The )?(?P<name>[\w-]+)(?: plan)? paused: a step failed twice")
 
@@ -40,6 +39,8 @@ class Thread:
     text: str
     opened: str
     notes: list[Note]
+    # the Discord thread the owner reads it in, or None when only the digest tells of it
+    discord: str | None
 
 
 @dataclass(slots=True, frozen=True)
@@ -66,7 +67,6 @@ class State:
     pending: list[Request]
     threads: dict[str, Thread]
     plans: PlanWork
-    notices: list[Note]
 
 
 def new_id() -> str:
@@ -98,7 +98,11 @@ def saved(path: Path, text: str) -> None:
 
 def thread_of(document: Any) -> Thread:
     notes = [Note(**note) for note in document["notes"]]
-    return Thread(alert=document["alert"], text=document["text"], opened=document["opened"], notes=notes)
+    # a thread of 0.6 lived in the console, which 0.7 replaced with Discord
+    discord = document.get("discord")
+    return Thread(
+        alert=document["alert"], text=document["text"], opened=document["opened"], notes=notes, discord=discord
+    )
 
 
 # one-time migration of the 0.4 shape: its newest paused thread of the plan, paused since the load
@@ -121,13 +125,12 @@ def state_of(document: Any) -> State:
         pending=[Request(**request) for request in document["pending"]],
         threads=threads,
         plans=plans_of(document["plans"], threads),
-        notices=[Note(**notice) for notice in document["notices"]],
     )
 
 
 def load_state(path: Path) -> State:
     idle = PlanWork(paused=False, first=None, plan=None, step=None, pull=None, note=None, failures=0, stopped=[])
-    return loaded(path, state_of, State(pending=[], threads={}, plans=idle, notices=[]))
+    return loaded(path, state_of, State(pending=[], threads={}, plans=idle))
 
 
 def save_state(path: Path, state: State) -> None:

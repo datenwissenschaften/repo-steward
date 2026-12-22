@@ -3,7 +3,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import httpx
 import pytest
 from claude_agent_sdk import ClaudeAgentOptions
 
@@ -11,40 +10,28 @@ from repo_steward import issues as issues_module
 from repo_steward import summary
 from repo_steward.bugsink import Bugsink
 from repo_steward.config import Bugsink as BugsinkSettings
-from repo_steward.console.lifecycle import (
-    OPENED_NOTE,
-    OWNER_NOTE,
-    PAUSED_NOTE,
-    REGRESSED_NOTE,
-    RETRY_NOTE,
-    WORKING_NOTE,
-)
 from repo_steward.followups import AGAIN, TWICE, Outcome
 from repo_steward.inbox import QUEUED, STATE_FILE, Inbox
-from repo_steward.issues import BACKLOG_HEADING, ISSUES_FILE, Issue, IssueBoard, load_board
+from repo_steward.issues import ISSUES_FILE, Issue, IssueBoard, load_board
 from repo_steward.limits import CLAUDE, UsageLimit
+from repo_steward.notes import OPENED_NOTE, OWNER_NOTE, PAUSED_NOTE, REGRESSED_NOTE, RETRY_NOTE, WORKING_NOTE
 from repo_steward.sessions import RUN_FAILED, Sessions
-from repo_steward.state import ALERT, OWNER_REQUEST, VERIFY, Request, load_state
+from repo_steward.state import OWNER_REQUEST, Request, load_state
 from repo_steward.summary import Summaries
-from repo_steward.threads import CHECK_AGAIN, FOLLOW_UP
+from repo_steward.threads import FOLLOW_UP
+from tests.conftest import example
+from tests.fake_discord import CHANNEL, FakeDiscord, fake_of
 
 SERVER = ("RETRO-SPEEDLAB-OPS-", "DATENWISSENSCHAFTEN-INFRASTRUCTURE-")
 PULL_REQUEST = "https://github.com/RetroSpeedLab/retro-speedlab-core/pull/7"
 
 
-class Pushes(list[tuple[str, str, str]]):
-    def __call__(self, tag: str, title: str, body: str) -> None:
-        self.append((tag, title, body))
-
-
 def inbox(tmp_path: Path) -> Inbox:
-    return Inbox(tmp_path, lambda text: None, Pushes())
+    return FakeDiscord().inbox(tmp_path, example(), lambda text: None)
 
 
-def pushes(owner_inbox: Inbox) -> Pushes:
-    found = owner_inbox.threads.push
-    assert isinstance(found, Pushes)
-    return found
+def posted(owner_inbox: Inbox) -> list[tuple[str, str]]:
+    return [(channel, body["content"]) for channel, body in fake_of(owner_inbox.channel).posted]
 
 
 def notes(owner_inbox: Inbox, thread: str) -> list[str]:
@@ -52,12 +39,14 @@ def notes(owner_inbox: Inbox, thread: str) -> list[str]:
 
 
 def asked(owner_inbox: Inbox, text: str) -> str:
-    owner_inbox.ask(text)
+    fake = fake_of(owner_inbox.channel)
+    fake.next += 1
+    owner_inbox.ask(str(fake.next), text)
     return owner_inbox.state.pending[-1].thread
 
 
 def runner(owner_inbox: Inbox, outcome: Outcome | None) -> Sessions:
-    return Sessions(owner_inbox, lambda request: outcome, lambda: False, lambda thread: None)
+    return Sessions(owner_inbox, lambda request: outcome, lambda: False)
 
 
 def finished(sessions: Sessions) -> None:
@@ -73,18 +62,23 @@ def test_an_owner_request_opens_a_thread_and_is_queued_and_kept(tmp_path: Path) 
 
     assert [request.text for request in owner_inbox.state.pending] == ["Fix the stuck search\nIt hangs"]
     assert list(load_state(tmp_path / STATE_FILE).threads) == [thread]
-    assert pushes(owner_inbox) == []
+    assert posted(owner_inbox) == []
 
 
-def test_a_command_is_answered_as_a_notice_and_opens_no_thread(tmp_path: Path) -> None:
-    owner_inbox = Inbox(tmp_path, lambda text: "▶️ Plans resume." if text == "resume plans" else None, Pushes())
-    owner_inbox.ask("resume plans")
+def test_a_command_is_answered_in_a_reply_and_opens_no_thread(tmp_path: Path) -> None:
+    commands = FakeDiscord()
+    owner_inbox = commands.inbox(
+        tmp_path, example(), lambda text: "▶️ Plans resume." if text == "resume plans" else None
+    )
+    owner_inbox.ask("1200000000000000001", "resume plans")
 
-    assert owner_inbox.threads.known == {}
-    assert [notice.text for notice in load_state(tmp_path / STATE_FILE).notices] == ["▶️ Plans resume."]
+    assert owner_inbox.threads.known == {} and commands.threads == {}
+    [(channel, body)] = commands.posted
+    assert (channel, body["content"]) == (CHANNEL, "▶️ Plans resume.")
+    assert body["message_reference"]["message_id"] == "1200000000000000001"
 
 
-def test_a_finished_request_is_answered_with_its_pull_request_and_pushed(tmp_path: Path) -> None:
+def test_a_finished_request_is_answered_with_its_pull_request_in_its_discord_thread(tmp_path: Path) -> None:
     owner_inbox = inbox(tmp_path)
     thread = asked(owner_inbox, "Fix it")
     finished(runner(owner_inbox, Outcome(pull_requests=(PULL_REQUEST,), dropped=(), summary="Fixed the search.")))
@@ -92,8 +86,9 @@ def test_a_finished_request_is_answered_with_its_pull_request_and_pushed(tmp_pat
 
     assert notes(owner_inbox, thread) == [WORKING_NOTE, answer]
     assert load_state(tmp_path / STATE_FILE).pending == []
-    pushed = f"🔀 Opened [PR #7]({PULL_REQUEST})\nFixed the search."
-    assert pushes(owner_inbox) == [(thread, "Fix it", pushed)]
+    discord = owner_inbox.threads.known[thread].discord
+    assert discord is not None
+    assert posted(owner_inbox) == [(discord, WORKING_NOTE), (discord, answer)]
 
 
 def test_a_raising_request_is_retried_once_then_handed_to_the_owner(tmp_path: Path) -> None:
@@ -103,7 +98,7 @@ def test_a_raising_request_is_retried_once_then_handed_to_the_owner(tmp_path: Pa
         raise error
 
     owner_inbox = inbox(tmp_path)
-    sessions = Sessions(owner_inbox, broken, lambda: False, lambda thread: None)
+    sessions = Sessions(owner_inbox, broken, lambda: False)
     thread = asked(owner_inbox, "Fix it")
     finished(sessions)
     reason = RUN_FAILED.format(error=error)
@@ -158,7 +153,7 @@ def test_a_dropped_commit_is_queued_again_once(tmp_path: Path) -> None:
     owner_inbox = inbox(tmp_path)
     dropped = "No pull request for retro-speedlab-core: `uv run pytest -q` failed in the final checks"
     sessions = runner(owner_inbox, Outcome(pull_requests=(), dropped=(dropped,), summary="Fixed the stall."))
-    owner_inbox.pick_up("a1", "RETRO-SPEEDLAB-OPS-8 · Stall")
+    owner_inbox.pick_up("a1", "RETRO-SPEEDLAB-OPS-8 · Stall", False)
     finished(sessions)
 
     assert RETRY_NOTE.format(reason=dropped) in notes(owner_inbox, "a1")
@@ -171,7 +166,9 @@ def test_an_owner_reply_in_a_thread_continues_its_session_with_the_thread(tmp_pa
     sessions = runner(owner_inbox, Outcome(pull_requests=(), dropped=(), summary="Found the cause."))
     thread = asked(owner_inbox, "Fix it")
     finished(sessions)
-    owner_inbox.reply(thread, "Now fix it")
+    discord = owner_inbox.threads.known[thread].discord
+    assert discord is not None
+    owner_inbox.follow(discord, "Now fix it")
     [request] = owner_inbox.state.pending
 
     assert request.thread == thread
@@ -180,39 +177,18 @@ def test_an_owner_reply_in_a_thread_continues_its_session_with_the_thread(tmp_pa
     )
 
 
-def test_a_dismissed_request_goes_with_its_thread(tmp_path: Path) -> None:
-    owner_inbox = inbox(tmp_path)
-    thread = asked(owner_inbox, "Fix it")
-    owner_inbox.dismiss(thread)
-
-    assert load_state(tmp_path / STATE_FILE).pending == []
-    assert load_state(tmp_path / STATE_FILE).threads == {}
-
-
-def test_a_dismissed_running_request_posts_no_answer(tmp_path: Path) -> None:
+def test_a_forgotten_running_request_posts_no_answer(tmp_path: Path) -> None:
     owner_inbox = inbox(tmp_path)
     sessions = runner(owner_inbox, Outcome(pull_requests=(), dropped=(), summary="Fixed the stall."))
     thread = asked(owner_inbox, "Fix it")
     sessions.step()
-    owner_inbox.dismiss(thread)
+    owner_inbox.forget(thread)
     assert sessions.running is not None
     sessions.running.exception()
     sessions.step()
 
     assert thread not in owner_inbox.threads.known
-    assert pushes(owner_inbox) == []
-
-
-def test_work_on_it_now_moves_the_item_ahead_of_the_waiting_ones_and_keeps_a_pause(tmp_path: Path) -> None:
-    owner_inbox = inbox(tmp_path)
-    sessions = runner(owner_inbox, None)
-    first, second, third = (asked(owner_inbox, text) for text in ("A", "B", "C"))
-    sessions.running = sessions.executor.submit(lambda: None)
-    sessions.paused_until = datetime(2099, 1, 1, tzinfo=UTC)
-    sessions.prefer(third)
-
-    assert [request.thread for request in load_state(tmp_path / STATE_FILE).pending] == [first, third, second]
-    assert sessions.paused() == datetime(2099, 1, 1, tzinfo=UTC)
+    assert [text for _, text in posted(owner_inbox)] == [WORKING_NOTE]
 
 
 def test_a_usage_limit_keeps_the_request_and_pauses_without_a_report(
@@ -226,12 +202,12 @@ def test_a_usage_limit_keeps_the_request_and_pauses_without_a_report(
     errors: list[str] = []
     monkeypatch.setattr("repo_steward.sessions.logger.error", errors.append)
     owner_inbox = inbox(tmp_path)
-    sessions = Sessions(owner_inbox, limit, lambda: False, lambda thread: None)
+    sessions = Sessions(owner_inbox, limit, lambda: False)
     thread = asked(owner_inbox, "Fix it")
     finished(sessions)
 
     assert sessions.running is None
-    assert sessions.paused() == until
+    assert sessions.paused_until == until
     assert [request.thread for request in load_state(tmp_path / STATE_FILE).pending] == [thread]
     assert notes(owner_inbox, thread) == [WORKING_NOTE, PAUSED_NOTE.format(until=until)]
     assert errors == []
@@ -253,15 +229,6 @@ class FakeBugsink(Bugsink):
         self.issues = issues
         self.comments: list[tuple[str, str]] = []
         self.points: list[dict[str, Any]] = []
-        self.resolve_status = 200
-        self.resolved: list[str] = []
-
-    def client(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(base_url=self.api, transport=httpx.MockTransport(self.resolving))
-
-    def resolving(self, request: httpx.Request) -> httpx.Response:
-        self.resolved.append(request.url.path)
-        return httpx.Response(self.resolve_status, json={})
 
     async def watched(self) -> list[tuple[dict[str, Any], dict[str, Any]]]:
         return [({"slug": "retro-speedlab-ops"}, issue) for issue in self.issues]
@@ -314,7 +281,7 @@ def point(number: int, kind: str, comment: str, author: str | None) -> dict[str,
     }
 
 
-def test_a_new_bugsink_issue_gets_one_card_is_queued_pushed_and_its_summary_is_its_first_comment(
+def test_a_new_server_alert_gets_one_thread_is_queued_told_at_once_and_its_summary_is_its_first_comment(
     tmp_path: Path,
 ) -> None:
     bugsink = FakeBugsink([BUGSINK_ISSUE])
@@ -325,9 +292,9 @@ def test_a_new_bugsink_issue_gets_one_card_is_queued_pushed_and_its_summary_is_i
 
     assert owner_inbox.threads.known[thread].text == f"{HEADLINE}\n{SUMMARY}"
     assert owner_inbox.threads.known[thread].alert
-    assert bugsink.comments == [("a1b2", f"Console · Maintainer: {SUMMARY}")]
+    assert bugsink.comments == [("a1b2", f"Steward · Maintainer: {SUMMARY}")]
     assert [request.thread for request in owner_inbox.state.pending] == [thread]
-    assert pushes(owner_inbox) == [(thread, HEADLINE, f"RETRO-SPEEDLAB-OPS-3 · error · Disk almost full\n{SUMMARY}")]
+    assert posted(owner_inbox) == [(CHANNEL, f"🚨 {HEADLINE}\n{SUMMARY}")]
 
 
 def test_a_regressed_issue_says_so_in_its_thread(tmp_path: Path) -> None:
@@ -350,58 +317,12 @@ def test_a_resolved_issue_loses_its_card_and_a_regression_gets_a_new_one(tmp_pat
     assert owner_inbox.state.pending == []
     assert owner_inbox.threads.known == {}
     assert load_board(tmp_path / ISSUES_FILE).shown == {}
+    assert owner_inbox.digest.day.lines["Fixed"] == [
+        "✅ Fixed RETRO-SPEEDLAB-OPS-3 · Disk almost full: The root disk of main is 91% full: Bugsink resolved it"
+    ]
     bugsink.issues = [BUGSINK_ISSUE]
     issue_board.poll()
     assert card_thread(issue_board, "a1b2") != first
-
-
-CODE_ISSUE = {**BUGSINK_ISSUE, "id": "c3d4", "friendly_id": "RETRO-SPEEDLAB-12"}
-RESOLVED_PATH = "/api/canonical/0/issues/c3d4/resolve/"
-PASSED = "✅ The check passes now"
-
-
-def checked(tmp_path: Path, bugsink: FakeBugsink, source: str, summary: str) -> tuple[Inbox, IssueBoard]:
-    owner_inbox, issue_board = board(tmp_path, bugsink)
-    issue_board.poll()
-    thread = card_thread(issue_board, bugsink.issues[0]["id"])
-    owner_inbox.state.pending = [Request(source, "check", thread, CHECK_AGAIN)]
-    outcome = Outcome((), (), summary)
-    finished(Sessions(owner_inbox, lambda request: outcome, lambda: False, issue_board.resolve))
-    return owner_inbox, issue_board
-
-
-def test_a_passed_owner_check_resolves_the_issue_and_closes_its_card(tmp_path: Path) -> None:
-    bugsink = FakeBugsink([CODE_ISSUE])
-    owner_inbox, issue_board = checked(tmp_path, bugsink, VERIFY, PASSED)
-
-    assert bugsink.resolved == [RESOLVED_PATH]
-    assert issue_board.shown == {}
-    assert owner_inbox.threads.known == {}
-
-
-@pytest.mark.parametrize(
-    ("issue", "source", "summary"),
-    [(CODE_ISSUE, VERIFY, "Still failing"), (CODE_ISSUE, ALERT, PASSED), (BUGSINK_ISSUE, VERIFY, PASSED)],
-    ids=["check-failed", "fix-session", "ops-alert"],
-)
-def test_only_a_passed_owner_check_of_a_code_issue_resolves_it(
-    tmp_path: Path, issue: dict[str, Any], source: str, summary: str
-) -> None:
-    bugsink = FakeBugsink([issue])
-    _, issue_board = checked(tmp_path, bugsink, source, summary)
-
-    assert bugsink.resolved == []
-    assert list(issue_board.shown) == [issue["id"]]
-
-
-def test_a_failed_resolve_keeps_the_card_and_says_so(tmp_path: Path) -> None:
-    bugsink = FakeBugsink([CODE_ISSUE])
-    bugsink.resolve_status = 503
-    owner_inbox, issue_board = checked(tmp_path, bugsink, VERIFY, PASSED)
-
-    said = notes(owner_inbox, card_thread(issue_board, "c3d4"))[-1]
-    assert said.startswith("🧑 The check passed, but Bugsink did not resolve the issue")
-    assert list(issue_board.shown) == ["c3d4"]
 
 
 def test_the_issue_thread_is_mirrored_into_bugsink_comments_once(tmp_path: Path) -> None:
@@ -417,8 +338,8 @@ def test_the_issue_thread_is_mirrored_into_bugsink_comments_once(tmp_path: Path)
     stamps = [note.at for note in owner_inbox.threads.known[thread].notes]
 
     assert bugsink.comments[1:] == [
-        ("a1b2", f"Console · Maintainer, {stamps[0]}: Looking into the disk."),
-        ("a1b2", f"Console · Owner, {stamps[1]}: Clean the Docker cache"),
+        ("a1b2", f"Steward · Maintainer, {stamps[0]}: Looking into the disk."),
+        ("a1b2", f"Steward · Owner, {stamps[1]}: Clean the Docker cache"),
     ]
     assert load_board(tmp_path / ISSUES_FILE).shown["a1b2"].mirrored == 3
 
@@ -429,7 +350,7 @@ def test_a_comment_written_in_bugsink_appears_once_in_the_issue_thread(tmp_path:
     issue_board.poll()
     bugsink.points = [
         point(1, "first_seen", "", None),
-        point(2, "manual_annotation", f"Console · Maintainer: {SUMMARY}", None),
+        point(2, "manual_annotation", f"Steward · Maintainer: {SUMMARY}", None),
         point(3, "manual_annotation", "Docker cleanup runs hourly now", "Owner"),
         point(4, "manual_annotation", "Resolved: its fix is merged", None),
     ]
@@ -470,23 +391,16 @@ def test_a_paused_or_limited_claude_gives_a_plain_summary(monkeypatch: pytest.Mo
 OTHER_ISSUE = {**BUGSINK_ISSUE, "id": "c3d4", "friendly_id": "RETRO-SPEEDLAB-OPS-4", "calculated_type": "Relay down"}
 
 
-def test_older_open_issues_share_one_list_that_follows_bugsink_and_goes_when_empty(tmp_path: Path) -> None:
+def test_older_open_issues_are_counted_for_the_digest_until_they_recur(tmp_path: Path) -> None:
     bugsink = FakeBugsink([BUGSINK_ISSUE, OTHER_ISSUE])
     _, issue_board = board(tmp_path, bugsink)
     issue_board.state.since = "2026-11-24T09:00:00+00:00"
-    heading = BACKLOG_HEADING.format(since="2026-11-24T09:00:00+00:00")
     issue_board.poll()
 
-    assert (
-        issue_board.backlog
-        == f"{heading}\n- RETRO-SPEEDLAB-OPS-3: Disk almost full\n- RETRO-SPEEDLAB-OPS-4: Relay down"
-    )
-    bugsink.issues = [BUGSINK_ISSUE]
-    issue_board.poll()
-    assert issue_board.backlog == f"{heading}\n- RETRO-SPEEDLAB-OPS-3: Disk almost full"
+    assert issue_board.backlog == 2
     bugsink.issues = [{**BUGSINK_ISSUE, "last_seen": "2026-11-24T09:30:00Z"}]
     issue_board.poll()
-    assert issue_board.backlog is None
+    assert issue_board.backlog == 0
     assert list(issue_board.shown) == ["a1b2"]
 
 

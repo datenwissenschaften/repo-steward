@@ -1,4 +1,2 @@
 .git
 .venv
-**/node_modules
-src/repo_steward/console/static

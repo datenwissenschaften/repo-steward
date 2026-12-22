@@ -4,6 +4,26 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-22
+
+### Removed
+
+- The web console is gone, and with it the web page, the Discord sign-in, Web Push, the producer API, shortcuts, interviews and the Approve, Deny and Enable buttons. `console:` in the config, `interview_minutes`, and the secrets `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `CONSOLE_SESSION_SECRET`, `CONSOLE_API_KEY` and `VAPID_PRIVATE_KEY` are no longer read; a config that still has `console:` stops the steward. The steward needs no port.
+- Ops proposals: a session no longer proposes a step for the owner to approve. A verb table that still has verbs of the `approval` class stops the steward; make them repairs or remove them.
+- The backend calls `POST /maintainer/ops-proposals`, `GET /maintainer/ops-proposals/{id}/approval` and the decision page `GET /maintainer/decisions/{component}`.
+
+### Added
+
+- Discord is the owner's only surface: one channel, through Discord's REST API with a bot token (`DISCORD_BOT_TOKEN`) and no gateway. The owner's messages there become requests and are answered in a thread of the message; a reply in the thread continues the work. `pause plans`, `resume plans` and `work on <plan>` are answered at once.
+- One digest a day at `discord.digest_hour` in `discord.time_zone`: what the steward merged, fixed and decided since the last one, and what is still open. It replaces the cards of every other action.
+- An outage, an alert of a Bugsink server project, is posted at once, with a thread for its work.
+- The session tool `escalate(kind, text)` with `kind` one of `outage`, `money_or_account` and `security`, the only message that mentions the owner.
+- After a merge the steward asks the backend to sign main's ops table, `POST /maintainer/ops-tables/{commit}` with the backend key, when a gate does not run it yet. The backend decides whether the table may be signed; a refusal and each enabling appear in the digest.
+
+### Upgrading from 0.6
+
+Replace `console:` with `discord: {channel, owner, time_zone, digest_hour}`, drop `interview_minutes`, set `DISCORD_BOT_TOKEN` (the bot needs to read, send and start threads in the channel, and the Message Content intent), and give the backend the `ops-tables` endpoint. The steward keeps `inbox.json`; its 0.6 threads have no Discord thread and only reach the digest. `proposals/` and `enablings.json` in the workspace are no longer read.
+
 ## [0.6.1] - 2026-12-22
 
 ### Changed
@@ -136,7 +156,8 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 - RetroSpeedLab's configuration and product brief as the worked example.
 - CI with ruff, mypy, pytest and gitleaks, and PyPI trusted publishing on GitHub releases.
 
-[Unreleased]: https://github.com/datenwissenschaften/repo-steward/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/datenwissenschaften/repo-steward/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/datenwissenschaften/repo-steward/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/datenwissenschaften/repo-steward/compare/v0.5.0...v0.5.1

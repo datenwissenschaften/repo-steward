@@ -1,5 +1,4 @@
 import re
-import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -29,9 +28,7 @@ def private_value_missing(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
     monkeypatch.delenv(name)
 
 
-# a changed copy of the example, beside a copy of its fonts
 def changed_example(loaded: Loaded, tmp_path: Path, text: str) -> None:
-    shutil.copytree(EXAMPLE.parent / "fonts", tmp_path / "fonts")
     changed = tmp_path / "steward.yaml"
     changed.write_text(text, encoding="utf-8")
     loaded["path"] = changed
@@ -57,12 +54,12 @@ def unquoted_start(loaded: Loaded, tmp_path: Path) -> None:
     changed_example(loaded, tmp_path, example_text().replace('["01:35"]', "[1:35]"))
 
 
-@given(parsers.parse("the theme names the heading font {font}"))
-def missing_font(loaded: Loaded, tmp_path: Path, font: str) -> None:
-    changed_example(loaded, tmp_path, example_text().replace("fonts/Silkscreen-Regular.woff2", font))
+@given(parsers.parse("the digest hour is {hour}"))
+def digest_hour(loaded: Loaded, tmp_path: Path, hour: str) -> None:
+    changed_example(loaded, tmp_path, example_text().replace("digest_hour: 8", f"digest_hour: {hour}"))
 
 
-@given(parsers.parse("the console's time zone is {zone}"))
+@given(parsers.parse("the owner's time zone is {zone}"))
 def unknown_zone(loaded: Loaded, tmp_path: Path, zone: str) -> None:
     changed_example(loaded, tmp_path, example_text().replace("Africa/Johannesburg", zone))
 
@@ -100,10 +97,10 @@ def no_owner_path(loaded: Loaded) -> None:
     assert not "deploy/maintainer/setup.sh".startswith(config_of(loaded).repository.owner_paths)
 
 
-@then("the console admits only the owner from the environment")
+@then("it reads the owner and their Discord channel from the environment")
 def owner_from_environment(loaded: Loaded) -> None:
-    assert config_of(loaded).console.owner == "1100000000000000002"
-    assert config_of(loaded).console.url == "https://steward.retrospeedlab.com"
+    assert config_of(loaded).discord.owner == "1100000000000000002"
+    assert config_of(loaded).discord.channel == "1100000000000000003"
 
 
 @then(parsers.parse("it refuses to start, naming {name}"))
@@ -133,27 +130,7 @@ def at(moment: str) -> datetime:
     return datetime(2026, 11, 18, int(hour), int(minute), tzinfo=UTC)
 
 
-@given(parsers.parse("a form shortcut's request names the field {name} that the form lacks"))
-def unknown_field(loaded: Loaded, tmp_path: Path, name: str) -> None:
-    form = f"""shortcuts:
-    - kind: form
-      label: New idea
-      fields:
-        - kind: text
-          name: idea
-          label: The idea
-      request: "Build {{idea}} within {{{name}}}."
-"""
-    changed_example(loaded, tmp_path, example_text().replace("shortcuts: []\n", form))
-
-
-@then("the console's heading font is the woff2 file beside the config")
-def heading_font(loaded: Loaded) -> None:
-    theme = config_of(loaded).console.theme
-    assert theme is not None and theme.scanlines
-    assert theme.heading_font == EXAMPLE.parent / "fonts" / "Silkscreen-Regular.woff2"
-
-
-@then(parsers.parse("the console says times in {zone}"))
-def time_zone(loaded: Loaded, zone: str) -> None:
-    assert str(config_of(loaded).console.time_zone) == zone
+@then(parsers.parse("the digest goes out at {hour:d} in {zone}"))
+def digest_time(loaded: Loaded, hour: int, zone: str) -> None:
+    assert config_of(loaded).discord.digest_hour == hour
+    assert str(config_of(loaded).discord.time_zone) == zone

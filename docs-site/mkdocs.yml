@@ -1,6 +1,6 @@
 site_name: repo-steward
 site_url: https://docs.datenwissenschaften.com/repo-steward/
-site_description: "An AI maintainer that runs your repository: you talk to it in your own console on your phone, it works your plans one pull request at a time, Claude builds, CI decides."
+site_description: "An autonomous AI maintainer that runs your repository: it works your plans one pull request at a time, Claude builds, CI decides, and Discord tells you what it did."
 repo_url: https://github.com/datenwissenschaften/repo-steward
 repo_name: datenwissenschaften/repo-steward
 copyright: Released under the MIT licence. © 2026 Dr. Franke Datenwissenschaften OÜ
@@ -54,8 +54,6 @@ nav:
   - Home: index.md
   - Getting started: getting-started.md
   - The maintainer loop: maintainer-loop.md
-  - The console: console.md
-  - Producer API: producer-api.md
   - Configuration reference: reference.md
   - In production at RetroSpeedLab: retrospeedlab.md
   - Changelog: https://github.com/datenwissenschaften/repo-steward/blob/main/CHANGELOG.md

@@ -1,10 +1,10 @@
 # The maintainer loop
 
-`repo-steward inbox` is one long-running process. Every `sessions.poll_seconds` (30 at RetroSpeedLab) it polls its sources, starts the next session when none is running, and checks the open pull requests. Every change to its state runs on one thread, so the console, the sessions and the polls never race.
+`repo-steward inbox` is one long-running process. Every `sessions.poll_seconds` (30 at RetroSpeedLab) it polls its sources, starts the next session when none is running, and checks the open pull requests. Every change to its state runs on one thread, so the owner's channel, the sessions and the polls never race. Once a day it posts the digest.
 
 ```mermaid
 flowchart LR
-    console[Console request or reply] --> queue
+    discord[Discord request or reply] --> queue
     bugsink[Bugsink alert] --> queue
     queue[One queue] --> session[Session as the agent user]
     plans[Next open plan step] -- when the queue is empty --> session
@@ -19,13 +19,13 @@ flowchart LR
 
 | Source | What it becomes |
 | --- | --- |
-| A request from the [console](console.md) | A new thread and its card; a reply in the thread continues the work |
+| A message of the owner in the Discord channel | A request, answered in a thread of the message; a reply in that thread continues the work |
 | An open GitHub issue by `repository.owner` with the `repository.issue_label` label | An instruction every session reads first |
 | A red CI on `main` | The next most important work, with the failed steps of its log |
-| An open [Bugsink](https://www.bugsink.com) issue | A card of its own, and a session that fixes it |
+| An open [Bugsink](https://www.bugsink.com) issue | A thread of its own, and a session that fixes it |
 | An open step of a Kanso implementation plan | One session and one pull request per step, when nothing else waits |
 
-Only one session runs at a time. While one runs, the next request waits in the queue and its card says *⏳ Queued*.
+Only one session runs at a time. While one runs, the next request waits in the queue and its thread says *⏳ Queued*.
 
 ## A session
 
@@ -40,7 +40,7 @@ When the session ends with a commit, the steward checks it before anyone opens a
 1. **A report.** A session without a report is dropped: the report becomes the pull request's description.
 2. **The checks again.** Every command of the `## Checks` section of your rules file on `main` runs again, exactly as listed, as the `agent` user. One failure drops the commit, and its reason goes back to the next session.
 
-Every commit is Claude's, a Bugsink fix included. A commit that passes is pushed, and the pull request opens with the session's report as its body. The card shows *🔀 Opened* and your phone gets a push. A dropped commit is retried once with its reason; a second failure in a row asks you on the card with *🧑 Needs the owner*.
+Every commit is Claude's, a Bugsink fix included. A commit that passes is pushed, and the pull request opens with the session's report as its body. The thread shows *🔀 Opened*. A dropped commit is retried once with its reason; after a second failure in a row the thread and the digest say why.
 
 ## The merge gate
 
@@ -54,15 +54,15 @@ A pull request of its own whose CI fails is closed, its branch deleted, and its 
 
 One of its own that conflicts with `main` is handled the same way: GitHub runs no CI for it, so it would wait forever. It is closed, its branch deleted, and its thread queued again to start from the current `main`, keeping what `main` already has.
 
-Any other pull request is never closed: it is not the steward's work. When it is red or conflicts with `main`, the console's notices say so once, with the pull request's link.
+Any other pull request is never closed: it is not the steward's work. When it is red or conflicts with `main`, the digest says so once, with the pull request's link.
 
 ## Plans
 
 Between requests, the steward works your [Kanso](https://github.com/datenwissenschaften/kanso) implementation plans through [kanso-runner](https://pypi.org/project/kanso-runner/). A plan is a file `docs/<name>-implementation-plan.md` on `main` with a `## Steps` list; each numbered or bulleted item is one step, and items tagged `(owner)` are left to you. A plan with only a `## Design` gets a first session that splits it into steps.
 
-Every five minutes, when no request waits, no session runs, no quiet window is open and no usage limit holds, the steward takes the next open step and starts a session on it. The session implements exactly that step and removes it from the plan in the same commit. The next step waits until that pull request is merged. A step that fails twice pauses its plan with a message, *⏸️ python-web paused: a step failed twice. Retry?*, and the step and the last failure behind *More*. A paused plan is tried again by itself after a day, and its message goes then; it also goes as soon as the plan has no open step left, its file is gone, or you say `work on` it. The step in progress shows as a message under *Working on it*.
+Every five minutes, when no request waits, no session runs, no quiet window is open and no usage limit holds, the steward takes the next open step and starts a session on it. The session implements exactly that step and removes it from the plan in the same commit. The next step waits until that pull request is merged. A step that fails twice pauses its plan, and the digest lists it under Open. A paused plan is tried again by itself after a day; it is also lifted as soon as the plan has no open step left, its file is gone, or you say `work on` it. The step in progress is listed under Open too.
 
-You steer the plans from the console with three commands, sent like a request; *Pause plans* and *Resume plans* are also in the input's *⋯* menu:
+You steer the plans with three commands, written in the channel like a request and answered at once:
 
 | Command | Effect |
 | --- | --- |
@@ -74,15 +74,25 @@ With `plans.hold_url` set, the steward asks your backend before each plan sessio
 
 ## Limits and quiet windows
 
-- **Usage limits.** When Claude reports a usage limit, the sessions pause until its reset plus five minutes, or for an hour when the reset is unknown. A message under *Working on it* says when they start again.
-- **Quiet windows.** `quiet.starts` lists daily start times in UTC, and `quiet.minutes` how long each lasts. No merge and no plan session starts inside one, so a nightly job runs undisturbed. Requests from the console still run.
+- **Usage limits.** When Claude reports a usage limit, the sessions pause until its reset plus five minutes, or for an hour when the reset is unknown. The digest says when they start again.
+- **Quiet windows.** `quiet.starts` lists daily start times in UTC, and `quiet.minutes` how long each lasts. No merge and no plan session starts inside one, so a nightly job runs undisturbed. Requests from Discord still run.
 
 ## Bugsink alerts
 
-With a `bugsink` section, every open issue in your [Bugsink](https://www.bugsink.com) projects becomes a card with a short summary. A Claude session with the Bugsink tools fixes it, its request names the issue and holds the stack trace of the newest event, and the fix's pull request names the issue. The card stays until Bugsink resolves the issue: an issue of a project in `bugsink.server_projects` when its signal clears, any other once a merged pull request names it. An issue that comes back shows *♻️ Regressed*.
+With a `bugsink` section, every open issue in your [Bugsink](https://www.bugsink.com) projects becomes a thread with a short summary. An issue of a project in `bugsink.server_projects` is an outage: it is posted in the channel at once, with a Discord thread for its work; any other reaches the owner in the digest. A Claude session with the Bugsink tools fixes it, its request names the issue and holds the stack trace of the newest event, and the fix's pull request names the issue. The thread stays until Bugsink resolves the issue, and the digest lists the fix under Fixed: an issue of a project in `bugsink.server_projects` when its signal clears, any other once a merged pull request names it. An issue that comes back shows *♻️ Regressed*.
 
 Issues of server projects get no stack trace and are not named in a pull request: their cause is on a server, such as a full disk or a stopped service, so the session repairs them with the ops tools.
 
 ## Server repairs through ops-gate
 
-With an `ops` section, Claude's sessions get the verbs of your [ops-gate](https://github.com/datenwissenschaften/ops-gate) table (`ops.table` on `main`) as tools, and reach servers only through them, over SSH with the config mounted at `/ops/ssh_config`. Read verbs run at once. A destructive verb becomes a proposal: the card shows *Approve* and *Deny*, and the step runs once, only with the signature your backend gives after you approved it there. A merge that changes the verb table asks you to enable the new verbs on each host the same way. See [the console](console.md#approvals) for how an approval reaches the backend.
+With an `ops` section, Claude's sessions get the verbs of your [ops-gate](https://github.com/datenwissenschaften/ops-gate) table (`ops.table` on `main`) as tools, and reach servers only through them, over SSH with the config mounted at `/ops/ssh_config`. Every verb runs at once; a table that still has verbs of the `approval` class stops the steward, since no owner approves a step.
+
+The gates run a table only with a signature from your backend. Once at start and after every merge, the steward reads which table each gate runs; when one does not run main's, it asks the backend to sign main's table with `POST /maintainer/ops-tables/{commit}` and watches the gates until they install it. The backend signs only a commit on `main` whose table keeps its reach, so a session can add verbs over the existing programs but never widen its own access. The digest tells each enabling, and a refusal with its reason.
+
+## Escalations
+
+Sessions decide on their own. Their `escalate(kind, text)` tool is the only message that mentions the owner, for three kinds: `outage`, a public outage over 15 minutes it cannot fix; `money_or_account`, anything that needs money, an account, a login or a registrar; and `security`, a security incident. Any other kind is refused, and the session decides itself.
+
+## The digest
+
+Once a day, at `discord.digest_hour` in `discord.time_zone`, the steward posts one message: what it merged, fixed and decided since the last digest, and what is still open, such as waiting requests, open alerts, the plan step in progress, paused plans and older Bugsink issues. Steps on the way, such as *🔧 Working on it*, are left out, and the digest mentions nobody. After it, a thread with nothing left to do is closed; a later reply in its Discord thread starts new work there.
