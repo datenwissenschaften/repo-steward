@@ -9,8 +9,9 @@ an issue.
 - An issue that this run's change fixes: name it with resolve_fixed and say what fixed it. The pull request names it,
   and it resolves once that pull request is merged, by the next release where the project has releases. It opens
   again on its own when the fix does not hold. An alert of a server project also resolves once its signal clears.
-- An issue that cannot happen anymore, because its code is gone or it belongs to an old release: check the code,
-  then name it in the report with the reason.
+- An issue that needs no code change, because its cause is gone, a merged change already fixes it or it is an intended
+  state: check the code and the newest events, then resolve it with resolve and the reason, naming the fixing pull
+  request where there is one. Never leave it for the owner to resolve.
 - A component without a project: create one with create_project and name its DSN in the report, so a person sets it
   as BUGSINK_DSN.
 - Name every issue you fixed or found obsolete in the report.

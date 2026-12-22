@@ -4,6 +4,16 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-22
+
+### Added
+
+- The session tool `resolve(issue, reason)` resolves a Bugsink issue that needs no code change, because its cause is gone, a merged change already fixes it or it is an intended state, and posts the reason on the issue. Such issues no longer wait for the owner.
+
+### Fixed
+
+- An issue summary stopped by the end of a session, which stops every agent process, gives the plain summary instead of crashing the poll.
+
 ## [0.7.0] - 2026-12-22
 
 ### Removed
@@ -157,6 +167,7 @@ Replace `console:` with `discord: {channel, owner, time_zone, digest_hour}`, dro
 - CI with ruff, mypy, pytest and gitleaks, and PyPI trusted publishing on GitHub releases.
 
 [Unreleased]: https://github.com/datenwissenschaften/repo-steward/compare/v0.7.0...HEAD
+[0.7.1]: https://github.com/datenwissenschaften/repo-steward/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/datenwissenschaften/repo-steward/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.5.1...v0.6.0
