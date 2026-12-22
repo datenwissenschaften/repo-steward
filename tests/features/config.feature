@@ -6,7 +6,7 @@ Feature: One validated configuration
     When the steward loads examples/retrospeedlab/steward.yaml
     Then it maintains datenwissenschaften/retro-speedlab-suite
     And a pull request that touches deploy/ waits for the owner's merge
-    And the console admits only the owner from the environment
+    And it reads the owner and their Discord channel from the environment
 
   Scenario: A repository without owner paths loads
     Given the vault has set the private values
@@ -37,26 +37,25 @@ Feature: One validated configuration
     And 14:20 is not quiet
     And 01:40 is not quiet
 
-  Scenario: A form whose request names a field it lacks stops the steward
-    Given the vault has set the private values
-    And a form shortcut's request names the field budget that the form lacks
-    When the steward loads the config
-    Then it refuses to start, naming budget
-
-  Scenario: The console's look and time zone load with the config
+  Scenario: The digest's hour and time zone load with the config
     Given the vault has set the private values
     When the steward loads examples/retrospeedlab/steward.yaml
-    Then the console's heading font is the woff2 file beside the config
-    And the console says times in Africa/Johannesburg
+    Then the digest goes out at 8 in Africa/Johannesburg
 
-  Scenario: A heading font that is no woff2 file stops the steward
+  Scenario: A digest hour past the day stops the steward
     Given the vault has set the private values
-    And the theme names the heading font fonts/missing.woff2
+    And the digest hour is 24
     When the steward loads the config
-    Then it refuses to start, naming fonts/missing.woff2
+    Then it refuses to start, naming digest_hour
 
   Scenario: A time zone that does not exist stops the steward
     Given the vault has set the private values
-    And the console's time zone is Mars/Olympus
+    And the owner's time zone is Mars/Olympus
     When the steward loads the config
     Then it refuses to start, naming Mars/Olympus
+
+  Scenario: The console section of 0.6 stops the steward
+    Given the vault has set the private values
+    And the config carries the old key console
+    When the steward loads the config
+    Then it refuses to start, naming console

@@ -1,11 +1,10 @@
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from loguru import logger
 
 from repo_steward.config import QuietWindows, Repository
-from repo_steward.console.lifecycle import BUGSINK_CONFIRMS, CONFLICT_NOTE, MERGED_NOTE, RED_NOTE
-from repo_steward.enablings import NEEDS_ENABLE, enabling
 from repo_steward.github import (
     CI_FAILED,
     CI_PASSED,
@@ -14,7 +13,6 @@ from repo_steward.github import (
     close_pull,
     delete_branch,
     failure_logs,
-    file_at,
     merge,
     mergeable,
     open_pulls,
@@ -23,10 +21,10 @@ from repo_steward.github import (
     workflow_runs,
 )
 from repo_steward.inbox import Inbox
-from repo_steward.proposals import Proposals
+from repo_steward.notes import BUGSINK_CONFIRMS, CONFLICT_NOTE, MERGED_NOTE, RED_NOTE
 
 CHECK_EVERY = timedelta(minutes=2)
-OWNER_MERGE_NOTE = "🧑 {url} needs the owner's merge: it changes {paths}"
+OWNER_MERGE_NOTE = "🧑 {url} waits for the owner's merge: it changes {paths}"
 OTHER_WAITS = "🧑 {url} waits for its author: {reason}"
 CONFLICTS = "it conflicts with main"
 RED_REASON = "its CI failed: {runs}"
@@ -62,15 +60,13 @@ class Merges:
         self,
         inbox: Inbox,
         repository: Repository,
-        table: str | None,
         quiet: QuietWindows,
         token: str,
-        proposals: Proposals,
+        merged: Callable[[], None],
     ) -> None:
         self.inbox = inbox
-        self.proposals = proposals
         self.repository = repository
-        self.table = table
+        self.merged = merged
         self.quiet = quiet
         self.token = token
         self.due = datetime.now(UTC)
@@ -102,21 +98,17 @@ class Merges:
             return
         if state != CI_PASSED or self.quiet.blocks(now) or self.owners(repository, pull, thread):
             return
-        if (merged := merge(self.token, repository, pull)) is None:
+        if merge(self.token, repository, pull) is None:
             logger.warning(f"GitHub refused to merge {pull['html_url']}; the next check reads why")
             return
         delete_branch(self.token, repository, pull["head"]["ref"])
         logger.success(f"{pull['html_url']} merged after its CI passed")
+        self.merged()
         if thread is None:
+            self.inbox.notice(f"{MERGED_NOTE.format(url=pull['html_url'])}: {pull['title']}")
             return
         waits = BUGSINK_CONFIRMS if self.inbox.threads.known[thread].alert else ""
         self.inbox.threads.note(thread, MERGED_NOTE.format(url=pull["html_url"]) + waits)
-        if self.table is None:
-            return
-        before, after = (file_at(self.token, repository, self.table, ref) for ref in (pull["base"]["sha"], merged))
-        if (proposal := enabling(thread, merged, before, after)) is not None:
-            self.proposals.add(proposal)
-            self.inbox.threads.note(thread, NEEDS_ENABLE.format(verbs=proposal.reason, hosts=proposal.host))
 
     # shortcut: the held heads are kept in memory, so a restart tells the thread once more
     def owners(self, repository: str, pull: dict[str, Any], thread: str | None) -> bool:
@@ -142,7 +134,7 @@ class Merges:
         delete_branch(self.token, repository, pull["head"]["ref"])
         logger.info(f"{pull['html_url']} conflicts with main, so thread {thread} starts again from the current main")
 
-    # shortcut: what the console was told is kept in memory, so a restart tells it once more
+    # shortcut: what the digest was told is kept in memory, so a restart tells it once more
     def waits(self, pull: dict[str, Any], reason: str) -> None:
         if (pull["head"]["sha"], reason) in self.told:
             return

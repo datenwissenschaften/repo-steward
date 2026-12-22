@@ -4,10 +4,10 @@ from datetime import UTC, datetime
 
 from loguru import logger
 
-from repo_steward.console.lifecycle import PAUSED_NOTE, WORKING_NOTE
 from repo_steward.followups import Followups, Outcome
 from repo_steward.inbox import Inbox
 from repo_steward.limits import UsageLimit
+from repo_steward.notes import PAUSED_NOTE, WORKING_NOTE
 from repo_steward.state import Request
 
 RUN_FAILED = "the run failed: {error!r}"
@@ -19,28 +19,15 @@ class Sessions:
         inbox: Inbox,
         handle: Callable[[Request], Outcome | None],
         busy: Callable[[], bool],
-        resolve: Callable[[str], None],
     ) -> None:
         self.inbox = inbox
         self.handle = handle
         self.busy = busy
-        self.followups = Followups(inbox.threads, inbox.resume, resolve)
+        self.followups = Followups(inbox.threads, inbox.resume)
         self.executor = ThreadPoolExecutor(max_workers=1)
         self.running: Future[Outcome | None] | None = None
         self.current: Request | None = None
         self.paused_until = datetime.now(UTC)
-
-    def working_on(self, thread: str) -> bool:
-        return self.running is not None and self.current is not None and self.current.thread == thread
-
-    def paused(self) -> datetime | None:
-        return self.paused_until if datetime.now(UTC) < self.paused_until else None
-
-    def prefer(self, thread: str) -> None:
-        pending = self.inbox.state.pending
-        start = int(self.running is not None)
-        pending[start:] = sorted(pending[start:], key=lambda request: request.thread != thread)
-        self.inbox.save()
 
     def step(self) -> None:
         if self.running is not None:

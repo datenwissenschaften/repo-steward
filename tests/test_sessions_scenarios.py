@@ -1,4 +1,3 @@
-from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -9,12 +8,9 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from repo_steward import maintain
 from repo_steward.bugsink import ALLOWED_TOOLS, Bugsink
 from repo_steward.config import Config
-from repo_steward.interviews import ALLOWED_TOOLS as INTERVIEW_TOOLS
-from repo_steward.interviews import Interviews
-from repo_steward.prompt import INTERVIEW, section
+from repo_steward.escalations import ALLOWED_TOOLS as ESCALATION_TOOLS
+from repo_steward.prompt import DISCORD
 from repo_steward.repos import Repo
-from repo_steward.threads import Threads
-from tests.conftest import run_now
 from tests.test_maintain import SUITE
 
 scenarios("sessions.feature")
@@ -37,7 +33,7 @@ def desk(monkeypatch: pytest.MonkeyPatch, config: Config) -> Desk:
     return {"monkeypatch": monkeypatch, "config": config, "asked": [], "bodies": []}
 
 
-@given("a card for an issue of a code component in Bugsink")
+@given("a thread for an issue of a code component in Bugsink")
 def card(desk: Desk) -> None:
     monkeypatch: pytest.MonkeyPatch = desk["monkeypatch"]
     config: Config = desk["config"]
@@ -69,8 +65,8 @@ def card(desk: Desk) -> None:
     desk["config"] = config.model_copy(update={"ops": None})
 
 
-def asked_of(config: Config, repo: Repo, token: str, message: str | None, report: Path, interviewing: bool) -> str:
-    return "The owner's request." + section(INTERVIEW, interviewing)
+def asked_of(config: Config, repo: Repo, token: str, message: str | None, report: Path) -> str:
+    return "The owner's request." + DISCORD.read_text(encoding="utf-8")
 
 
 @given("the commit passes the repository's checks")
@@ -83,11 +79,12 @@ def fails(desk: Desk, check: str) -> None:
     desk["monkeypatch"].setattr(maintain, "failing_check", lambda repo, environment: check)
 
 
-@when("the steward works on the card")
+@when("the steward works on the thread")
 def works(desk: Desk) -> None:
     said: list[str] = []
-    where = maintain.Where("700", said.append, Interviews(run_now, Threads({}, print, print), timedelta(minutes=1)))
-    desk["outcome"] = maintain.session(desk["config"], "2026-12-04T0100", "ValueError: unknown button", where, ISSUE)
+    desk["outcome"] = maintain.session(
+        desk["config"], "2026-12-04T0100", "ValueError: unknown button", said.append, ISSUE
+    )
 
 
 @then("a Claude session with the Bugsink tools gets the issue and the stack trace of its newest event")
@@ -97,11 +94,11 @@ def claude_session(desk: Desk) -> None:
     assert set(ALLOWED_TOOLS) <= set(options.allowed_tools)
 
 
-@then("the session can interview the owner in the card's thread and is told when to")
-def interviews_owner(desk: Desk) -> None:
+@then("the session can escalate to the owner and is told when to")
+def escalates(desk: Desk) -> None:
     [(prompt, options)] = desk["asked"]
-    assert set(INTERVIEW_TOOLS) <= set(options.allowed_tools) and "owner" in options.mcp_servers
-    assert "## Interviews" in prompt and "never for routine work" in prompt.lower()
+    assert set(ESCALATION_TOOLS) <= set(options.allowed_tools) and "owner" in options.mcp_servers
+    assert "## Escalations" in prompt and "money_or_account" in prompt
 
 
 @then("the pull request names the issue once")
@@ -112,7 +109,7 @@ def names_the_issue(desk: Desk) -> None:
     assert body.startswith("Fixed the unknown button.") and body.endswith(maintain.CLAUDE_FOOTER)
 
 
-@then("no pull request opens and the card hears why")
+@then("no pull request opens and the thread hears why")
 def dropped(desk: Desk) -> None:
     assert (desk["outcome"].pull_requests, desk["bodies"]) == ((), [])
     [reason] = desk["outcome"].dropped

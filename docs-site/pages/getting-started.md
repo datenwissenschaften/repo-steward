@@ -6,8 +6,8 @@ This guide takes one repository from no maintainer to the first merged pull requ
 
 - **A repository with a rules file.** Usually `AGENTS.md`. Its `## Checks` section lists every command a commit must pass, each in backticks: the steward reads them from `main` and runs them again after every session.
 - **A product brief.** A Markdown file in the repository that says what the product is, which signals show it works, and what matters most. RetroSpeedLab's [`brief.md`](https://github.com/datenwissenschaften/repo-steward/blob/main/examples/retrospeedlab/brief.md) is a worked example.
-- **A server with Docker** and a reverse proxy that terminates TLS on the console's domain, such as `steward.retrospeedlab.com`.
-- **Accounts:** a GitHub token for the repository, a Claude subscription for Claude Code, and a Discord account to sign in with.
+- **A server with Docker.** The steward serves nothing, so it needs no domain, port or proxy.
+- **Accounts:** a GitHub token for the repository, a Claude subscription for Claude Code, and a Discord server with a channel for the steward.
 
 ## 1. Build the image
 
@@ -32,14 +32,13 @@ sudo install --directory --owner=10001 --group=10001 steward-workspace
 sudo install --directory --owner=10002 --group=10002 steward-workspace/agent
 ```
 
-## 3. Create the Discord application
+## 3. Create the Discord bot
 
-The console signs you in with Discord OAuth2; no bot is involved.
+The steward talks to Discord through its REST API with a bot token; it needs no gateway and no sign-in.
 
-1. In the Discord developer portal, create an application.
-2. Under OAuth2, add the redirect `https://steward.retrospeedlab.com/auth/discord`, that is `{console.url}/auth/discord`.
-3. Note the client id and the client secret.
-4. Copy your own Discord user id (Developer Mode, then *Copy User ID* on your profile). It becomes `console.owner`, the only account that may sign in.
+1. In the Discord developer portal, create an application and add a bot. Turn on the *Message Content* intent, so the bot can read what you write.
+2. Invite the bot to your server and give it, in the steward's channel, *View Channel*, *Read Message History*, *Send Messages*, *Create Public Threads* and *Send Messages in Threads*.
+3. Copy the channel's id and your own user id (Developer Mode, then *Copy Channel ID* and *Copy User ID*). Your id becomes `discord.owner`: only your messages become requests, and only an escalation mentions you.
 
 ## 4. Write the config
 
@@ -51,21 +50,20 @@ repository:
   owner: datenwissenschaften        # open issues by this login with the label become instructions
   issue_label: maintainer
   branch_prefix: maintainer/
-  owner_paths: [.github/, deploy/, AGENTS.md]
+  owner_paths: []
   rules: AGENTS.md
   brief: deploy/maintainer/brief.md
   skills: null
 git: {name: Speedlab maintainer, email: "${STEWARD_GIT_EMAIL}"}
-sessions: {model: opus, summary_model: haiku, minutes: 90, poll_seconds: 30, readable: [], interview_minutes: 20}
+sessions: {model: opus, summary_model: haiku, minutes: 90, poll_seconds: 30, readable: []}
 quiet: {starts: [], minutes: 0}
 backend: {url: https://api.retrospeedlab.com, record_runs: false}
 plans: {hold_url: null}
-console:
-  url: https://steward.retrospeedlab.com
+discord:
+  channel: "${DISCORD_STEWARD_CHANNEL}"
   owner: "${DISCORD_OWNER_ID}"
-  theme: null
   time_zone: Africa/Johannesburg
-  shortcuts: []
+  digest_hour: 8
 bugsink: null
 ops: null
 ```
@@ -77,20 +75,13 @@ With `ops: null`, `record_runs: false` and no `hold_url`, the steward never call
 ```bash title="steward.env"
 GITHUB_TOKEN=...                 # pushes branches, opens, merges and closes pull requests, reads issues and CI runs
 CLAUDE_CODE_OAUTH_TOKEN=...      # from `claude setup-token`
-DISCORD_CLIENT_ID=...
-DISCORD_CLIENT_SECRET=...
+DISCORD_BOT_TOKEN=...            # the bot of step 3
+DISCORD_STEWARD_CHANNEL=...      # read by ${DISCORD_STEWARD_CHANNEL} in the config
 DISCORD_OWNER_ID=...             # read by ${DISCORD_OWNER_ID} in the config
 STEWARD_GIT_EMAIL=...            # read by ${STEWARD_GIT_EMAIL} in the config
-CONSOLE_SESSION_SECRET=...       # a long random string
-VAPID_PRIVATE_KEY=...            # the private key from `npx web-push generate-vapid-keys`
-CONSOLE_API_KEY=...              # a long random string for the producer API
 ```
 
-A fine-grained GitHub token needs *Contents*, *Pull requests* and *Issues* (read and write where it pushes, merges and closes), and *Actions* (read) for the CI runs and their logs. A random string for the session secret and the API key:
-
-```bash
-python -c "import secrets; print(secrets.token_urlsafe(32))"
-```
+A fine-grained GitHub token needs *Contents*, *Pull requests* and *Issues* (read and write where it pushes, merges and closes), and *Actions* (read) for the CI runs and their logs.
 
 ## 6. Start the steward
 
@@ -100,21 +91,16 @@ docker run --detach --name steward \
   --env REPO_STEWARD_CONFIG=/config/steward.yaml \
   --volume "$PWD/steward.yaml:/config/steward.yaml:ro" \
   --volume "$PWD/steward-workspace:/workspace" \
-  --publish 127.0.0.1:8000:8000 \
   repo-steward
 ```
 
-Point the reverse proxy for the console's domain at port 8000.
-
-The log ends its first round with `Every poll step was answered`.
+The log ends its first round with `Every poll step was answered`. Once the digest hour has passed, the first digest arrives in the channel.
 
 ## 7. Your first request
 
-1. Open `https://steward.retrospeedlab.com` and sign in with Discord.
-2. Install the console as an app from the browser menu, and press *Notify me* to get pushes. On an iPhone, pushes need the app on the home screen.
-3. Write a request, for example *The HUD clock is too small on the stream*, and send it.
+Write a request in the channel, for example *The HUD clock is too small on the stream*.
 
-A card appears with *🔧 Working on it*. When the session ends, the steward runs your checks again, and the card shows *🔀 Opened* with the pull request. Once its CI is green, the steward squash-merges it and the card shows *🔀 Merged*. [The maintainer loop](maintainer-loop.md) explains each step.
+A thread starts on your message with *🔧 Working on it*. When the session ends, the steward runs your checks again, and the thread shows *🔀 Opened* with the pull request. Once its CI is green, the steward squash-merges it and the thread shows *🔀 Merged*; the next digest lists it under Merged. Reply in the thread to continue the work. [The maintainer loop](maintainer-loop.md) explains each step.
 
 ## Scheduled and one-off sessions
 

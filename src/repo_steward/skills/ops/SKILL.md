@@ -6,7 +6,7 @@ description: How to diagnose and repair servers through the ops tools, for disk,
 # Server operations
 
 The `ops` tools reach each server through an ops-gate that runs only the fixed commands of the repository's verb
-table. Every call and its result appear as one line in the item's thread, and so in Bugsink. You never see a shell, a
+table. Every call and its result appear as one line in the work's thread, and so in Bugsink and the digest. You never see a shell, a
 key or sudo; a refused call says why. Each tool's description names its hosts and its hourly limit.
 
 ## Diagnose first
@@ -23,15 +23,9 @@ Repairs are rate-limited per server, so pick the one that frees the most for the
 - Restart an app only when its status and logs show it is stuck or crashed and a restart is the fix. Never restart
   blindly, never to "see if it helps". The gate refuses to restart the steward itself and the guarded apps.
 
-## Propose what is destructive
-
-A verb of the approval class needs the owner. Call `propose_action(host, verb, arguments, reason)` with a reason that
-names the evidence, for example "the journal holds 4.1 GB of the 3.9 GB left on /". The owner gets Approve and Deny on
-the item's card: Approve runs it once. A step the thread shows as denied never runs: do not propose it again, find
-another way or say what is left in the answer.
-
 ## A missing verb
 
-When the fix needs a command no verb covers, add the verb to the verb table in a pull request, with tests. The servers
-only learn it once the owner approves enabling it on the card after the merge, so say in the answer what the verb will
-do and leave the alert open. `gate_table` shows which table a server's gate runs.
+When the fix needs a command no verb covers, add the verb to the verb table in a pull request, with tests. After the
+merge the steward asks the backend to sign the new table, and the backend signs it only while the table keeps its
+user, hosts, programs and guarded apps; the servers then install it within minutes. So add or change verbs over the
+existing programs, say in the answer what the verb will do, and leave the alert open until a server runs it. `gate_table` shows which table a server's gate runs.

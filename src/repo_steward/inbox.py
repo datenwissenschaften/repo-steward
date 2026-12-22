@@ -3,49 +3,64 @@ from pathlib import Path
 
 from loguru import logger
 
-from repo_steward.environment import redacted
-from repo_steward.state import ALERT, OWNER_REQUEST, VERIFY, Note, Request, load_state, new_id, save_state, stamp
-from repo_steward.threads import FOLLOW_UP, MAINTAINER_LABEL, Push, Threads
+from repo_steward.digest import Digest
+from repo_steward.discord import Channel
+from repo_steward.notes import OPENED_MARK
+from repo_steward.state import ALERT, OWNER_REQUEST, Request, load_state, new_id, save_state
+from repo_steward.threads import FOLLOW_UP, Threads, title
 
 QUEUED = "⏳ Queued: the maintainer is busy and starts on this as soon as it is free."
 STATE_FILE = "inbox.json"
-SHOWN_NOTICES = 5
+OUTAGE = "🚨 {text}"
 ALERT_REQUEST = (
-    "Find and fix the cause of this Bugsink issue from the owner's console; its short id opens the title. "
-    "Its card goes once Bugsink resolves it: an alert of a server project when its signal clears, "
+    "Find and fix the cause of this Bugsink issue; its short id opens the title. "
+    "It is done once Bugsink resolves it: an alert of a server project when its signal clears, "
     "any issue once a merged pull request names it.\n\n"
 )
 
 
 class Inbox:
-    def __init__(self, folder: Path, commands: Callable[[str], str | None], push: Push) -> None:
+    def __init__(self, folder: Path, commands: Callable[[str], str | None], channel: Channel, digest: Digest) -> None:
         self.commands = commands
+        self.channel = channel
+        self.digest = digest
         self.path = folder / STATE_FILE
         self.state = load_state(self.path)
-        self.threads = Threads(self.state.threads, self.save, push)
+        self.threads = Threads(self.state.threads, self.save, channel, digest)
         self.told: set[str] = set()
 
     def save(self) -> None:
         save_state(self.path, self.state)
 
-    def ask(self, text: str) -> None:
+    # a message of the owner in their channel: a command is answered at once, anything else gets a thread
+    def ask(self, message: str, text: str) -> None:
         if (answer := self.commands(text)) is not None:
-            self.notice(answer)
+            self.save()
+            self.channel.reply(message, answer)
             return
-        thread = new_id()
-        self.threads.open(thread, text, False, False)
-        self.queue(Request(OWNER_REQUEST, thread, thread, text))
+        self.request(self.channel.thread(message, title(text)), text)
 
-    def reply(self, thread: str, text: str) -> None:
+    # a message of the owner in a Discord thread continues its work, or starts new work there once it is settled
+    def follow(self, discord: str, text: str) -> None:
+        thread = self.threads.of(discord)
+        if thread is None:
+            self.request(discord, text)
+            return
         self.threads.said(thread, text)
         self.queue(self.threads.again(thread, OWNER_REQUEST, FOLLOW_UP))
 
-    def notice(self, text: str) -> None:
-        self.state.notices = [*self.state.notices, Note(MAINTAINER_LABEL, redacted(text), stamp())][-SHOWN_NOTICES:]
-        self.save()
+    def request(self, discord: str, text: str) -> None:
+        thread = new_id()
+        self.threads.open(thread, text, False, discord)
+        self.queue(Request(OWNER_REQUEST, thread, thread, text))
 
-    def pick_up(self, thread: str, text: str) -> None:
-        self.threads.open(thread, text, True, True)
+    def notice(self, text: str) -> None:
+        self.digest.add(None, text)
+
+    # an outage is told at once, in a thread of its own; any other alert only in the digest
+    def pick_up(self, thread: str, text: str, outage: bool) -> None:
+        discord = self.channel.thread(self.channel.post(OUTAGE.format(text=text)), title(text)) if outage else None
+        self.threads.open(thread, text, True, discord)
         self.queue(Request(ALERT, thread, thread, ALERT_REQUEST + text))
 
     def forget(self, thread: str) -> None:
@@ -53,15 +68,17 @@ class Inbox:
         self.threads.remove(thread)
         self.save()
 
-    def dismiss(self, thread: str) -> None:
-        self.forget(thread)
-        logger.info(f"The owner dismissed thread {thread}, so it and its requests are deleted")
-
     def pending(self, thread: str) -> bool:
         return any(request.thread == thread for request in self.state.pending)
 
-    def checking(self, thread: str) -> bool:
-        return any(request.thread == thread and request.source == VERIFY for request in self.state.pending)
+    # after the digest a thread with nothing left goes: no request of it waits, it is no open alert or paused plan,
+    # and no pull request of it waits for its merge
+    def settle(self) -> None:
+        stopped = {stop.thread for stop in self.state.plans.stopped}
+        for thread, kept in list(self.threads.known.items()):
+            waiting = bool(kept.notes) and kept.notes[-1].text.startswith(OPENED_MARK)
+            if not (self.pending(thread) or kept.alert or thread in stopped or waiting):
+                self.threads.remove(thread)
 
     def resume(self, thread: str, note: str) -> None:
         if self.pending(thread):
@@ -69,9 +86,6 @@ class Inbox:
         kept = self.threads.known[thread]
         source, text = (ALERT, ALERT_REQUEST + kept.text) if kept.alert else (OWNER_REQUEST, kept.text)
         self.queue(Request(source, new_id(), thread, text + note))
-
-    def again(self, thread: str, source: str, lead: str) -> None:
-        self.queue(self.threads.again(thread, source, lead))
 
     def queue(self, request: Request) -> None:
         if self.state.pending:

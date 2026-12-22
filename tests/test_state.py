@@ -4,8 +4,6 @@ from typing import Any
 
 import pytest
 
-from repo_steward.console.producers import ACTIONS_FILE, CARDS_FILE, Producers
-from repo_steward.console.push import SUBSCRIPTIONS_FILE, Pusher
 from repo_steward.issues import load_board, load_relayed
 from repo_steward.state import load_state, saved
 
@@ -18,9 +16,6 @@ TRUNCATED = '{"after": "1", "pending": [{"source": "own'
         ("inbox.json", load_state),
         ("issues.json", load_board),
         ("relayed.json", load_relayed),
-        (CARDS_FILE, lambda path: Producers(path.parent)),
-        (ACTIONS_FILE, lambda path: Producers(path.parent)),
-        (SUBSCRIPTIONS_FILE, lambda path: Pusher(path.parent, "key", "https://steward.example.com")),
     ],
 )
 def test_a_truncated_state_file_raises_and_stays(tmp_path: Path, name: str, load: Callable[[Path], Any]) -> None:

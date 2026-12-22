@@ -4,7 +4,8 @@ from pathlib import Path
 
 from ops_gate.table import load_table
 
-from repo_steward.enablings import CHANGED, ENABLED_NOTE, ENABLING_NOTE, MISSED_NOTE, Enablings, enabling
+from repo_steward.backend import Backend
+from repo_steward.enablings import CHANGED, ENABLED_NOTE, ENABLING_NOTE, MISSED_NOTE, Enablings, changed_verbs
 from repo_steward.ops import Ops
 from tests.conftest import TABLE
 from tests.test_ops import FakeSsh
@@ -17,58 +18,49 @@ AFTER = f'{BEFORE}\n{UPTIME}steps = [["/usr/bin/uptime"]]\n'
 DIGEST = hashlib.sha256(AFTER.encode()).hexdigest()
 
 
-def test_a_merged_table_change_proposes_enabling_its_new_or_changed_verbs() -> None:
-    proposal = enabling("101", COMMIT, BEFORE, AFTER)
-
-    assert enabling("101", COMMIT, BEFORE, BEFORE) is None
-    assert enabling("101", COMMIT, None, None) is None
-    assert proposal is not None
-    assert (proposal.thread, proposal.host, proposal.reason) == ("101", "main, home-lab", UPTIME_STEPS)
-    assert proposal.words == ("enable", COMMIT[:16], DIGEST)
-    limits = BEFORE.replace("calls = 60", "calls = 30")
-    changed, first = enabling("101", COMMIT, BEFORE, limits), enabling("101", COMMIT, None, BEFORE)
-    assert changed is not None and changed.reason == CHANGED
-    assert first is not None and "docker-usage (`/usr/bin/docker system df`)" in first.reason
+def test_a_changed_table_names_its_new_or_changed_verbs_with_what_they_run() -> None:
+    assert changed_verbs(BEFORE, AFTER) == UPTIME_STEPS
+    assert changed_verbs(BEFORE, BEFORE.replace("calls = 60", "calls = 30")) == CHANGED
+    assert "docker-usage (`/usr/bin/docker system df`)" in changed_verbs(None, BEFORE)
 
 
-class Notes:
+class Signing(Backend):
     def __init__(self) -> None:
-        self.said: list[tuple[str, str]] = []
+        super().__init__("https://api.example.com", "upload-key")
+        self.signed: list[str] = []
 
-    def __call__(self, thread: str, text: str) -> None:
-        self.said.append((thread, text))
-
-
-def watching(tmp_path: Path, ssh: FakeSsh) -> tuple[Notes, Enablings]:
-    notes = Notes()
-    enablings = Enablings(tmp_path, Ops(load_table(TABLE), ssh, ssh.said.append), notes)
-    proposal = enabling("101", COMMIT, BEFORE, AFTER)
-    assert proposal is not None
-    enablings.watch(proposal)
-    return notes, enablings
+    def sign_table(self, commit: str) -> None:
+        self.signed.append(commit)
 
 
-def test_an_approved_table_is_confirmed_once_every_gate_runs_it(tmp_path: Path) -> None:
+def watching(tmp_path: Path, ssh: FakeSsh) -> tuple[list[str], Enablings]:
+    said: list[str] = []
+    enablings = Enablings(tmp_path, Ops(load_table(TABLE), ssh, ssh.said.append), Signing(), said.append)
+    enablings.enable(COMMIT, AFTER, ["main", "home-lab"], UPTIME_STEPS)
+    return said, enablings
+
+
+def test_a_signed_table_is_confirmed_once_every_gate_runs_it(tmp_path: Path) -> None:
     ssh = FakeSsh(0, f"$ /usr/bin/sha256sum /etc/ops-gate/verbs.toml\n{DIGEST}  /etc/ops-gate/verbs.toml\n")
-    notes, enablings = watching(tmp_path, ssh)
+    said, enablings = watching(tmp_path, ssh)
     enablings.poll()
     enablings.poll()
 
-    assert notes.said == [
-        ("101", ENABLING_NOTE.format(verbs=UPTIME_STEPS, hosts="main, home-lab")),
-        ("101", ENABLED_NOTE.format(verbs=UPTIME_STEPS, hosts="main, home-lab")),
+    assert said == [
+        ENABLING_NOTE.format(verbs=UPTIME_STEPS, hosts="main, home-lab", commit=COMMIT[:7]),
+        ENABLED_NOTE.format(verbs=UPTIME_STEPS, hosts="main, home-lab"),
     ]
     assert [command[-2:] for command in ssh.commands] == [["main", "gate-table"], ["home-lab", "gate-table"]]
-    assert Enablings(tmp_path, enablings.ops, notes).watched == []
+    assert Enablings(tmp_path, enablings.ops, Signing(), said.append).watched == []
 
 
 def test_a_gate_that_keeps_its_old_table_is_reported_after_twenty_minutes(tmp_path: Path) -> None:
-    notes, enablings = watching(tmp_path, FakeSsh(0, "0" * 64))
+    said, enablings = watching(tmp_path, FakeSsh(0, "0" * 64))
     enablings.poll()
-    assert len(notes.said) == 1
+    assert len(said) == 1
     enablings.watched[0].until = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
     enablings.due = datetime.now(UTC)
     enablings.poll()
 
-    assert notes.said[-1] == ("101", MISSED_NOTE.format(verbs=UPTIME_STEPS, hosts="main, home-lab"))
+    assert said[-1] == MISSED_NOTE.format(verbs=UPTIME_STEPS, hosts="main, home-lab")
     assert enablings.watched == []

@@ -9,6 +9,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from repo_steward.plans import RETRY_AFTER
 from repo_steward.state import Stop
 from tests.test_plans import NOTHING, SUITE_PLAN, FakeGithub, Runner
+from tests.test_plans import says as plan_says
 
 scenarios("plans.feature")
 
@@ -32,7 +33,7 @@ def desk(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Desk:
 @given("the suite plan paused in a thread an hour ago")
 def paused(desk: Desk) -> None:
     runner = Runner(desk["tmp_path"], {"suite": SUITE_PLAN}, NOTHING)
-    runner.inbox.threads.open(PAUSED_THREAD, "⏸️ suite paused: a step failed twice. Retry?", False, False)
+    runner.inbox.threads.open(PAUSED_THREAD, "⏸️ suite paused: a step failed twice. Retry?", False, None)
     runner.plans.work.stopped = [Stop("suite", PAUSED_THREAD, stamp_of(datetime.now(UTC) - timedelta(hours=1)))]
     desk["runner"] = runner
 
@@ -73,7 +74,7 @@ def polls_twice(desk: Desk) -> None:
 @when(parsers.parse('the owner says "{said}"'))
 def says(desk: Desk, said: str) -> None:
     desk["github"].files = {"docs/suite-implementation-plan.md"}
-    desk["runner"].inbox.ask(said)
+    plan_says(desk["runner"], said)
 
 
 @then("the plan is no longer paused and its thread is deleted")

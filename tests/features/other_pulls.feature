@@ -1,6 +1,6 @@
 Feature: Every green pull request merges, not only the steward's
   A pull request from another branch of the repository, for example one a local Claude session opened, merges
-  through the same gate. The steward never closes it: when it is red or conflicts with main, the console tells
+  through the same gate. The steward never closes it: when it is red or conflicts with main, the digest tells
   the owner once.
 
   Background:
@@ -11,14 +11,14 @@ Feature: Every green pull request merges, not only the steward's
     When the steward checks its pull requests
     Then the other pull request is merged
 
-  Scenario: Another pull request that conflicts with main is shown to the owner once
+  Scenario: Another pull request that conflicts with main is told in the digest once
     Given the pull request conflicts with main, so CI never ran
     When the steward checks its pull requests twice
     Then the other pull request stays open
-    And the console says once that it conflicts with main
+    And the digest says once that it conflicts with main
 
-  Scenario: Another red pull request is shown to the owner once
+  Scenario: Another red pull request is told in the digest once
     Given CI failed
     When the steward checks its pull requests twice
     Then the other pull request stays open
-    And the console says once that its CI failed
+    And the digest says once that its CI failed

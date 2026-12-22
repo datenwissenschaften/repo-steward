@@ -1,8 +1,8 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from repo_steward.console.lifecycle import DONE_MARK, OPENED_NOTE, OWNER_NOTE, RETRY_NOTE
-from repo_steward.state import VERIFY, Request
+from repo_steward.notes import ANSWER_MARKS, OPENED_NOTE, OWNER_NOTE, RETRY_NOTE
+from repo_steward.state import Request
 from repo_steward.threads import Threads
 
 NO_SUMMARY = "The run ended without a summary."
@@ -21,14 +21,13 @@ def result(outcome: Outcome) -> str:
     said = NO_SUMMARY if outcome.summary is None else outcome.summary.strip()
     if outcome.pull_requests:
         return "\n".join([*(OPENED_NOTE.format(url=url) for url in outcome.pull_requests), said])
-    return said if said.startswith(DONE_MARK) else OWNER_NOTE.format(reason=said)
+    return said if said.startswith(ANSWER_MARKS) else OWNER_NOTE.format(reason=said)
 
 
 class Followups:
-    def __init__(self, threads: Threads, resume: Callable[[str, str], None], resolve: Callable[[str], None]) -> None:
+    def __init__(self, threads: Threads, resume: Callable[[str, str], None]) -> None:
         self.threads = threads
         self.resume = resume
-        self.resolve = resolve
         self.retried: set[str] = set()
 
     def settle(self, request: Request, outcome: Outcome) -> None:
@@ -36,10 +35,7 @@ class Followups:
             self.retry(request.thread, outcome.dropped[0])
             return
         self.retried.discard(request.thread)
-        said = result(outcome)
-        self.threads.note(request.thread, said)
-        if request.source == VERIFY and said.startswith(DONE_MARK):
-            self.resolve(request.thread)
+        self.threads.note(request.thread, result(outcome))
 
     # shortcut: the retried threads are kept in memory, so a restart allows one more automatic retry
     def retry(self, thread: str, reason: str) -> None:

@@ -7,20 +7,10 @@ import pytest
 from claude_agent_sdk import SdkMcpTool
 from ops_gate.table import load_table
 
-from repo_steward.backend import Backend
-from repo_steward.ops import NO_THREAD, PROPOSED, Ops, propose_tool, tool_names, verb_tool
-from repo_steward.proposals import Proposal, Proposals
+from repo_steward import ops
+from repo_steward.ops import Ops, merged_table, tool_names, verb_tool
 from tests.conftest import TABLE
 from tests.test_inbox import inbox
-
-
-class FakeBackend(Backend):
-    def __init__(self) -> None:
-        super().__init__("https://api.example.com", "key")
-        self.proposed: list[Proposal] = []
-
-    def propose(self, proposal: Proposal) -> None:
-        self.proposed.append(proposal)
 
 
 class FakeSsh:
@@ -76,47 +66,30 @@ def test_a_refusal_is_posted_with_the_gate_reason() -> None:
     assert ssh.said == ["🖥️ home-lab · journal sshd 60 → refused: sshd is not a valid unit"]
 
 
-def test_approval_verbs_have_no_tool_and_only_propose_reaches_them() -> None:
+def test_every_verb_of_the_table_is_a_tool() -> None:
     names = tool_names(load_table(TABLE))
 
-    assert {"mcp__ops__disk", "mcp__ops__prune_builder", "mcp__ops__propose_action"} <= set(names)
-    assert not {"mcp__ops__retire", "mcp__ops__vacuum_journal", "mcp__ops__restart_guarded"} & set(names)
+    assert {"mcp__ops__disk", "mcp__ops__prune_builder", "mcp__ops__restart_guarded"} <= set(names)
+    assert len(names) == len(load_table(TABLE)["verbs"])
 
 
-def test_an_approved_step_sends_the_backend_approval_and_never_shows_it() -> None:
-    ssh = FakeSsh(0, "done")
-    ssh.ops().send("main", ("vacuum-journal", "500M"), ("approval=1.2.3",))
+def test_a_table_with_a_verb_that_waits_for_an_approval_stops_the_steward(monkeypatch: pytest.MonkeyPatch) -> None:
+    waiting = TABLE.read_text(encoding="utf-8").replace(
+        '[verbs.retire]\nclass = "repair"\nlimit = "repairs"',
+        '[verbs.retire]\nclass = "approval"\nlimit = "approvals"',
+    )
+    waiting += "\n[limits.approvals]\ncalls = 6\nseconds = 3600\n"
+    monkeypatch.setattr(ops, "file_at", lambda token, repository, path, ref: waiting)
 
-    assert ssh.commands == [["ssh", "-F", "/ops/ssh_config", "main", "vacuum-journal 500M approval=1.2.3"]]
-    assert ssh.said == ["🖥️ main · vacuum-journal 500M → ok"]
-
-
-def test_a_proposal_needs_a_thread_and_an_approval_verb(tmp_path: Path) -> None:
-    ssh = FakeSsh(0, "")
-    ops, proposals, backend = ssh.ops(), Proposals(tmp_path), FakeBackend()
-    asked = {"host": "main", "verb": "retire", "arguments": "", "reason": "old containers hold 9 GB"}
-
-    assert called(propose_tool(ops, proposals, backend, None), asked) == NO_THREAD
-    assert "Only these verbs" in called(propose_tool(ops, proposals, backend, "101"), {**asked, "verb": "disk"})
-    odd = {**asked, "verb": "vacuum-journal", "arguments": "500M;id"}
-    assert "plain words" in called(propose_tool(ops, proposals, backend, "101"), odd)
-    assert called(propose_tool(ops, proposals, backend, "101"), asked) == PROPOSED
-
-    [proposal] = proposals.of("101")
-    assert backend.proposed == [proposal]
-    assert (proposal.host, proposal.words, proposal.reason) == ("main", ("retire",), "old containers hold 9 GB")
-    assert proposals.take(proposal.id) == proposal and proposals.take(proposal.id) is None
-    assert ssh.said == ["🧑 Approve `retire` on main."]
+    with pytest.raises(RuntimeError, match="approval verbs retire"):
+        merged_table("token", "datenwissenschaften/retro-speedlab-suite", "deploy/ops/verbs.toml")
 
 
 def test_text_shown_from_a_session_is_redacted(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("GITHUB_TOKEN", "redact-me-please")
     owner_inbox = inbox(tmp_path)
-    owner_inbox.threads.open("700", "Check redact-me-please", False, False)
-    ops = Ops(load_table(TABLE), FakeSsh(0, ""), lambda text: owner_inbox.threads.note("700", text))
-    asked = {"host": "main", "verb": "retire", "arguments": "", "reason": "the token redact-me-please leaked"}
-    called(propose_tool(ops, Proposals(tmp_path), FakeBackend(), "700"), asked)
-    owner_inbox.notice("summary: redact-me-please")
+    owner_inbox.threads.open("700", "Check redact-me-please", False, None)
+    owner_inbox.threads.note("700", "the token redact-me-please leaked")
 
     shown = str(owner_inbox.state)
     assert "redact-me-please" not in shown and shown.count("[Filtered]") == 2

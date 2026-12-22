@@ -71,9 +71,6 @@ class Bugsink:
     async def comment(self, issue: str, comment: str) -> None:
         await self.send("/issue-comments/", {"issue": issue, "comment": comment})
 
-    async def resolve(self, issue: str) -> None:
-        await self.send(f"/issues/{issue}/resolve/", {})
-
     async def history(self, issue: str) -> list[dict[str, Any]]:
         return await self.pages("/issue-history/", {"issue": issue, "order": "asc"})
 

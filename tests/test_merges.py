@@ -1,4 +1,3 @@
-import hashlib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -7,12 +6,10 @@ import pytest
 
 from repo_steward import merges
 from repo_steward.config import QuietWindows
-from repo_steward.console.lifecycle import MERGED_NOTE, RED_NOTE
-from repo_steward.enablings import NEEDS_ENABLE
 from repo_steward.inbox import Inbox
 from repo_steward.merges import OWNER_MERGE_NOTE, Merges
-from repo_steward.proposals import ENABLE, Proposals
-from tests.conftest import TABLE, example
+from repo_steward.notes import MERGED_NOTE, RED_NOTE
+from tests.conftest import example
 from tests.test_inbox import PULL_REQUEST, inbox, notes
 
 REPOSITORY = "RetroSpeedLab/retro-speedlab-core"
@@ -24,9 +21,9 @@ PULL = {
     "html_url": PULL_REQUEST,
     "base": {"sha": "fed987", "repo": SAME},
     "head": HEAD,
+    "title": "fix(hud): a bigger clock",
     "body": "Fixed.",
 }
-VACUUM = "vacuum-journal (`/usr/bin/journalctl --vacuum-size={size}`)"
 RED = {"name": "CI", "conclusion": "failure", "html_url": "https://github.com/x/runs/1"}
 GREEN = {"name": "CI", "conclusion": "success", "html_url": "https://github.com/x/runs/2"}
 OTHER = {
@@ -34,6 +31,7 @@ OTHER = {
     "html_url": "https://github.com/RetroSpeedLab/retro-speedlab-core/pull/9",
     "base": {"sha": "fed987", "repo": SAME},
     "head": {"sha": "def456", "ref": "fix/search-silence", "repo": SAME},
+    "title": "fix(search): no silence",
     "body": "A local session's fix.",
 }
 
@@ -50,12 +48,10 @@ class FakeGithub:
         monkeypatch.setattr(merges, "workflow_runs", self.workflow_runs)
         monkeypatch.setattr(merges, "merge", self.merge)
         monkeypatch.setattr(merges, "delete_branch", self.delete_branch)
-        monkeypatch.setattr(merges, "file_at", self.file_at)
         monkeypatch.setattr(merges, "failure_logs", self.failure_logs)
         monkeypatch.setattr(merges, "pull_files", self.pull_files)
         monkeypatch.setattr(merges, "close_pull", self.close_pull)
         self.closed: list[int] = []
-        self.tables: dict[str, str | None] = {"fed987": None, MERGED_COMMIT: None}
         self.files = ["src/retrospeedlab/games/keytooth/hud.py"]
 
     def close_pull(self, token: str, repository: str, number: int) -> None:
@@ -63,9 +59,6 @@ class FakeGithub:
 
     def pull_files(self, token: str, repository: str, number: int) -> list[str]:
         return self.files
-
-    def file_at(self, token: str, repository: str, path: str, ref: str) -> str | None:
-        return self.tables[ref]
 
     def failure_logs(self, token: str, repository: str, runs: list[dict[str, Any]]) -> str:
         return f"{repository}: E   java.lang.OutOfMemoryError: Java heap space"
@@ -91,13 +84,17 @@ def held(start: datetime) -> QuietWindows:
     return QuietWindows.model_validate({"starts": [start.time().isoformat()], "minutes": 45})
 
 
+class Pokes(list[str]):
+    def __call__(self) -> None:
+        self.append("merged")
+
+
 def watcher(tmp_path: Path, quiet: QuietWindows) -> tuple[Inbox, Merges]:
     owner_inbox = inbox(tmp_path)
-    owner_inbox.threads.open("101", "Make the HUD clock bigger", False, False)
+    owner_inbox.threads.open("101", "Make the HUD clock bigger", False, None)
     owner_inbox.threads.note("101", f"Pull request: <{PULL_REQUEST}>\nDone.")
     repository = example().repository.model_copy(update={"name": REPOSITORY})
-    proposals = Proposals(tmp_path / "proposals")
-    return owner_inbox, Merges(owner_inbox, repository, "deploy/ops/verbs.toml", quiet, "token", proposals)
+    return owner_inbox, Merges(owner_inbox, repository, quiet, "token", Pokes())
 
 
 def checked(watch: Merges) -> None:
@@ -156,20 +153,12 @@ def test_a_quiet_window_holds_the_merge_until_it_ends(monkeypatch: pytest.Monkey
     assert github.merged == [7]
 
 
-def test_a_merge_that_changes_the_ops_table_asks_the_owner_to_enable_it(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    github = FakeGithub(monkeypatch, [GREEN])
-    before = TABLE.read_text(encoding="utf-8")
-    after = before.replace('"200M", "500M", "1G"', '"200M", "500M", "1G", "2G"')
-    github.tables = {"fed987": before, MERGED_COMMIT: after}
-    owner_inbox, watch = watcher(tmp_path, held(datetime.now(UTC) - timedelta(hours=2)))
+def test_every_merge_has_the_drift_check_look_at_the_ops_table(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    FakeGithub(monkeypatch, [GREEN])
+    _, watch = watcher(tmp_path, held(datetime.now(UTC) - timedelta(hours=2)))
     checked(watch)
 
-    assert NEEDS_ENABLE.format(verbs=VACUUM, hosts="main, home-lab") in notes(owner_inbox, "101")
-    [proposal] = watch.proposals.of("101")
-    assert (proposal.host, proposal.reason) == ("main, home-lab", VACUUM)
-    assert proposal.words == (ENABLE, MERGED_COMMIT[:16], hashlib.sha256(after.encode()).hexdigest())
+    assert isinstance(watch.merged, Pokes) and watch.merged == ["merged"]
 
 
 @pytest.mark.parametrize(

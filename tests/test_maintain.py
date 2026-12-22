@@ -1,16 +1,10 @@
-import threading
 from pathlib import Path
 
 import httpx
 import pytest
-from ops_gate.table import load_table
 
-from repo_steward import approvals, maintain, ops, runs
-from repo_steward.backend import Backend
-from repo_steward.enablings import Enablings
-from repo_steward.proposals import Proposal, Proposals
+from repo_steward import maintain, runs
 from repo_steward.repos import Repo
-from tests.conftest import TABLE
 
 SUITE = Repo("RetroSpeedLab/retro-speedlab-suite", Path("suite"), Path("suite.git"), "AGENTS.md", ())
 
@@ -65,61 +59,6 @@ def test_a_commit_that_fails_a_check_is_dropped(monkeypatch: pytest.MonkeyPatch)
         "No pull request for retro-speedlab-suite: `uv run pytest` failed in the final checks, "
         "so its commit was dropped."
     ]
-
-
-class SigningBackend(Backend):
-    def __init__(self, signed: bool) -> None:
-        super().__init__("https://api.example.com", "upload-key")
-        self.signed = signed
-
-    def approval(self, proposal: str) -> str:
-        if not self.signed:
-            raise httpx.ConnectError("the backend restarts")
-        return f"approval=1.{proposal}.signature"
-
-
-def approved_on(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, backend: SigningBackend, ssh: list[list[str]]
-) -> Proposals:
-    said: list[str] = []
-
-    def run(command: list[str]) -> tuple[int, str]:
-        ssh.append(command)
-        if command[-1].startswith("vacuum-journal 1G"):
-            raise FileNotFoundError("ssh")
-        return 0, "vacuumed"
-
-    monkeypatch.setattr(ops, "ssh_run", run)
-    proposals = Proposals(tmp_path / "proposals")
-    for size, proposal in (("500M", "a1b2c3d4"), ("1G", "e5f6a7b8")):
-        proposals.add(Proposal(proposal, "101", "main", ("vacuum-journal", size), "the journal is large"))
-    table = load_table(TABLE)
-    enablings = Enablings(tmp_path, ops.host_ops(table, said.append), lambda thread, text: None)
-    for proposal in ("a1b2c3d4", "e5f6a7b8"):
-        approvals.approve(proposals, enablings, backend, lambda thread: ops.host_ops(table, said.append), proposal)
-    for running in [thread for thread in threading.enumerate() if thread.name.startswith(approvals.APPROVING)]:
-        running.join()
-    return proposals
-
-
-def test_an_approved_step_runs_off_the_button_loop_and_is_deleted_only_once_it_ran(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    ssh: list[list[str]] = []
-    proposals = approved_on(tmp_path, monkeypatch, SigningBackend(True), ssh)
-
-    assert [proposal.id for proposal in proposals.all()] == ["e5f6a7b8"]
-    assert len(ssh) == 2
-
-
-def test_an_approval_the_backend_cannot_sign_keeps_its_proposal(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    ssh: list[list[str]] = []
-    proposals = approved_on(tmp_path, monkeypatch, SigningBackend(False), ssh)
-
-    assert [proposal.id for proposal in proposals.all()] == ["a1b2c3d4", "e5f6a7b8"]
-    assert ssh == []
 
 
 def test_a_pushed_branch_whose_pull_request_did_not_open_is_reported_not_retried(

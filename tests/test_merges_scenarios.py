@@ -5,9 +5,9 @@ from typing import Any
 import pytest
 from pytest_bdd import given, scenarios, then, when
 
-from repo_steward.console.lifecycle import CONFLICT_NOTE, MERGED_NOTE
 from repo_steward.inbox import Inbox
 from repo_steward.merges import OTHER_WAITS, OWNER_MERGE_NOTE, Merges
+from repo_steward.notes import CONFLICT_NOTE, MERGED_NOTE
 from tests.test_inbox import PULL_REQUEST, notes
 from tests.test_merges import GREEN, OTHER, PULL, RED, FakeGithub, checked, held, watcher
 
@@ -136,15 +136,15 @@ def other_open(desk: Desk) -> None:
 
 def shown(desk: Desk) -> list[str]:
     owner_inbox: Inbox = desk["inbox"]
-    return [note.text for note in owner_inbox.state.notices]
+    return [line for line in owner_inbox.digest.day.lines["Decided"] if line.startswith("🧑")]
 
 
-@then("the console says once that it conflicts with main")
+@then("the digest says once that it conflicts with main")
 def told_conflict(desk: Desk) -> None:
     assert shown(desk) == [OTHER_WAITS.format(url=OTHER["html_url"], reason="it conflicts with main")]
 
 
-@then("the console says once that its CI failed")
+@then("the digest says once that its CI failed")
 def told_red(desk: Desk) -> None:
     assert shown(desk) == [
         OTHER_WAITS.format(url=OTHER["html_url"], reason="its CI failed: CI https://github.com/x/runs/1")

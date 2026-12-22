@@ -1,24 +1,22 @@
 import asyncio
 import json
-import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import httpx
 from loguru import logger
 
 from repo_steward.bugsink import Bugsink, shortened
-from repo_steward.console.lifecycle import OWNER_NOTE, REGRESSED_NOTE, reason_of
 from repo_steward.inbox import Inbox
+from repo_steward.notes import FIXED_NOTE, REGRESSED_NOTE
 from repo_steward.state import ALERT, Request, loaded, new_id, saved
 
 CHECK_EVERY = timedelta(minutes=2)
 ISSUES_FILE = "issues.json"
 RELAYED_FILE = "relayed.json"
-MIRROR_MARK = "Console"
+MIRROR_MARK = "Steward"
 BUGSINK_MARK = "Bugsink"
 COMMENTED = "manual_annotation"
 REGRESSED = "regressed"
@@ -26,9 +24,6 @@ API_AUTHOR = "the Bugsink API"
 MAINTAINER_LABEL = "Maintainer"
 PROTOCOL_LEVEL = "error"
 TITLE_LENGTH = 200
-BACKLOG_LINE = 160
-BACKLOG_HEADING = "Older open Bugsink issues, last seen before {since}; each gets a card once it recurs:"
-NOT_RESOLVED = "The check passed, but Bugsink did not resolve the issue: {error}"
 
 
 @dataclass(slots=True, frozen=True)
@@ -82,11 +77,6 @@ def recent(issue: dict[str, Any], since: str) -> bool:
     return datetime.fromisoformat(issue["last_seen"]) >= datetime.fromisoformat(since)
 
 
-def backlog(issues: list[dict[str, Any]], since: str) -> str | None:
-    lines = [f"- {issue['friendly_id']}: {issue['calculated_type']}"[:BACKLOG_LINE] for issue in issues]
-    return "\n".join([BACKLOG_HEADING.format(since=since), *lines]) if lines else None
-
-
 def plain_summary(issue: Issue) -> str:
     return f"{issue.events} events in {issue.project} since {issue.first_seen}, last at {issue.last_seen}."
 
@@ -95,18 +85,14 @@ def headline(issue: Issue) -> str:
     return f"{issue.short_id} · {issue.level} · {issue.title[:TITLE_LENGTH]}"
 
 
-# the console shows an alert's title and keeps its short id and level small
-HEADLINE = re.compile(r"^(?P<id>\S+ · \S+) · (?P<title>.+)$")
-
-
 # an issue of a server project is fixed on the server, so it never goes to a coding session
-def card_issue(shown: dict[str, Shown], thread: str, server: tuple[str, ...]) -> str | None:
-    found = (issue for issue, kept in shown.items() if kept.thread == thread and not kept.short_id.startswith(server))
-    return next(found, None)
-
-
 def code_issue(shown: dict[str, Shown], server: tuple[str, ...], request: Request) -> str | None:
-    return card_issue(shown, request.thread, server) if request.source == ALERT else None
+    if request.source != ALERT:
+        return None
+    found = (
+        issue for issue, kept in shown.items() if kept.thread == request.thread and not kept.short_id.startswith(server)
+    )
+    return next(found, None)
 
 
 class Mirror:
@@ -162,7 +148,7 @@ class IssueBoard:
         self.state = load_board(self.path)
         self.shown = self.state.shown
         self.comments = Mirror(bugsink, inbox, self.shown, folder / RELAYED_FILE, self.save)
-        self.backlog: str | None = None
+        self.backlog: int = 0
         self.due = datetime.now(UTC)
 
     def poll(self) -> None:
@@ -176,9 +162,7 @@ class IssueBoard:
         fresh = [issue for issue in watched.keys() - self.shown.keys() if recent(watched[issue][1], self.state.since)]
         for issue in fresh:
             self.show(asyncio.run(self.issue(*watched[issue])))
-        self.backlog = backlog(
-            [issue for _, issue in watched.values() if issue["id"] not in self.shown], self.state.since
-        )
+        self.backlog = len(watched.keys() - self.shown.keys())
         self.comments.poll()
 
     async def issue(self, project: dict[str, Any], issue: dict[str, Any]) -> Issue:
@@ -201,27 +185,17 @@ class IssueBoard:
         self.shown[issue.id] = Shown(thread, 0, issue.short_id, issue.title, issue.level, summary)
         self.save()
         asyncio.run(self.bugsink.comment(issue.id, f"{MIRROR_MARK} · {MAINTAINER_LABEL}: {summary}"))
-        self.inbox.pick_up(thread, f"{headline(issue)}\n{summary}")
+        self.inbox.pick_up(thread, f"{headline(issue)}\n{summary}", issue.short_id.startswith(self.server))
         if any(point["kind"] == REGRESSED for point in asyncio.run(self.bugsink.history(issue.id))):
             self.inbox.threads.note(thread, REGRESSED_NOTE)
-        logger.info(f"Bugsink issue {issue.short_id} has a card in the console")
-
-    def resolve(self, thread: str) -> None:
-        issue = card_issue(self.shown, thread, self.server)
-        if issue is None:
-            return
-        try:
-            asyncio.run(self.bugsink.resolve(issue))
-        except httpx.HTTPError as error:
-            logger.warning(f"Bugsink issue {issue} passed its check but was not resolved: {error!r}")
-            self.inbox.threads.note(thread, OWNER_NOTE.format(reason=NOT_RESOLVED.format(error=reason_of(str(error)))))
-            return
-        self.close(issue)
+        logger.info(f"Bugsink issue {issue.short_id} has a thread")
 
     def close(self, issue: str) -> None:
-        self.inbox.forget(self.shown.pop(issue).thread)
+        shown = self.shown.pop(issue)
+        self.inbox.notice(FIXED_NOTE.format(issue=f"{shown.short_id} · {shown.title}"))
+        self.inbox.forget(shown.thread)
         self.save()
-        logger.info(f"Bugsink issue {issue} is resolved, so its card and thread are deleted")
+        logger.info(f"Bugsink issue {issue} is resolved, so its thread is deleted")
 
     def save(self) -> None:
         saved(self.path, json.dumps(asdict(self.state)))

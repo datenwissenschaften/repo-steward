@@ -22,10 +22,6 @@ seconds = 3600
 calls = 3
 seconds = 3600
 
-[limits.approvals]
-calls = 6
-seconds = 3600
-
 [arguments.app]
 kind = "app"
 
@@ -156,22 +152,22 @@ arguments = []
 steps = [["/usr/bin/docker", "exec", "retro-speedlab-lakehouse.airflow.1", "python", "-m", "retrospeedlab.lake", "topics", "src/retrospeedlab/lake/config.yaml"]]
 
 [verbs.retire]
-class = "approval"
-limit = "approvals"
+class = "repair"
+limit = "repairs"
 about = "Retire the old containers Dokku keeps after deploys."
 arguments = []
 steps = [["/usr/bin/dokku", "ps:retire"]]
 
 [verbs.vacuum-journal]
-class = "approval"
-limit = "approvals"
+class = "repair"
+limit = "repairs"
 about = "Shrink the system journal to the given size: 200M, 500M or 1G."
 arguments = ["size"]
 steps = [["/usr/bin/journalctl", "--vacuum-size={size}"]]
 
 [verbs.restart-guarded]
-class = "approval"
-limit = "approvals"
+class = "repair"
+limit = "repairs"
 about = "Restart Bugsink or a database app."
 arguments = ["guarded"]
 steps = [["/usr/bin/dokku", "ps:restart", "{guarded}"]]
