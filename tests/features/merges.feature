@@ -38,6 +38,13 @@ Feature: CI decides, the owner keeps the keys
     Then the pull request is not merged
     And the thread hears once that it needs the owner's merge
 
+  Scenario: Without owner paths a green change to CI merges
+    Given CI passed
+    And the pull request changes .github/workflows/ci.yml
+    And the repository names no owner paths
+    When the steward checks its pull requests
+    Then the pull request is merged and its thread is told
+
   Scenario: A quiet window holds the merge
     Given CI passed
     And a quiet window began ten minutes ago

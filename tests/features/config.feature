@@ -8,6 +8,12 @@ Feature: One validated configuration
     And a pull request that touches deploy/ waits for the owner's merge
     And the console admits only the owner from the environment
 
+  Scenario: A repository without owner paths loads
+    Given the vault has set the private values
+    And the config names no owner paths
+    When the steward loads the config
+    Then a pull request that touches deploy/ merges once green
+
   Scenario: A private value the environment lacks stops the steward
     Given the vault has not set DISCORD_OWNER_ID
     When the steward loads examples/retrospeedlab/steward.yaml
