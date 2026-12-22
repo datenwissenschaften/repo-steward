@@ -62,6 +62,11 @@ def owners_path(desk: Desk) -> None:
     desk["github"].files = ["src/app.py", ".github/workflows/ci.yml"]
 
 
+@given("the repository names no owner paths")
+def no_owner_paths(desk: Desk) -> None:
+    desk["owner_paths"] = ()
+
+
 @given("a quiet window began ten minutes ago")
 def quiet(desk: Desk) -> None:
     desk["quiet"] = held(datetime.now(UTC) - timedelta(minutes=10))
@@ -70,6 +75,8 @@ def quiet(desk: Desk) -> None:
 @when("the steward checks its pull requests")
 def check(desk: Desk) -> None:
     owner_inbox, watch = watcher(desk["tmp_path"], desk["quiet"])
+    if "owner_paths" in desk:
+        watch.repository = watch.repository.model_copy(update={"owner_paths": desk["owner_paths"]})
     checked(watch)
     desk["inbox"], desk["watch"] = owner_inbox, watch
 

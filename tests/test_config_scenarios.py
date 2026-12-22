@@ -1,3 +1,4 @@
+import re
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
@@ -45,6 +46,12 @@ def old_key(loaded: Loaded, tmp_path: Path, key: str) -> None:
     changed_example(loaded, tmp_path, example_text() + f"{key}: ['01:35']\n")
 
 
+@given("the config names no owner paths")
+def no_owner_paths(loaded: Loaded, tmp_path: Path) -> None:
+    listed = re.sub(r"  owner_paths:\n(    - .+\n)+", "  owner_paths: []\n", example_text())
+    changed_example(loaded, tmp_path, listed)
+
+
 @given("the quiet window starts at 1:35 without quotes")
 def unquoted_start(loaded: Loaded, tmp_path: Path) -> None:
     changed_example(loaded, tmp_path, example_text().replace('["01:35"]', "[1:35]"))
@@ -85,6 +92,12 @@ def maintains(loaded: Loaded, repository: str) -> None:
 @then("a pull request that touches deploy/ waits for the owner's merge")
 def owner_path(loaded: Loaded) -> None:
     assert "deploy/maintainer/setup.sh".startswith(config_of(loaded).repository.owner_paths)
+
+
+@then("a pull request that touches deploy/ merges once green")
+def no_owner_path(loaded: Loaded) -> None:
+    assert config_of(loaded).repository.owner_paths == ()
+    assert not "deploy/maintainer/setup.sh".startswith(config_of(loaded).repository.owner_paths)
 
 
 @then("the console admits only the owner from the environment")

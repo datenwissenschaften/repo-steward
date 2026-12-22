@@ -29,7 +29,7 @@ class Repository(Section):
     owner: str
     issue_label: str
     branch_prefix: str = Field(pattern=r"^[\w.-]+/$")
-    owner_paths: tuple[str, ...] = Field(min_length=1)
+    owner_paths: tuple[str, ...]
     rules: str
     brief: str
     skills: str | None
