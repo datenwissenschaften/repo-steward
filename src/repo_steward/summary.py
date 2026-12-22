@@ -1,7 +1,7 @@
 import asyncio
 from datetime import UTC, datetime
 
-from claude_agent_sdk import ClaudeAgentOptions
+from claude_agent_sdk import ClaudeAgentOptions, ProcessError
 from loguru import logger
 
 from repo_steward.agent import work
@@ -48,5 +48,9 @@ class Summaries:
         except UsageLimit as limit:
             self.sessions.paused_until = limit.until
             logger.warning(f"{limit}; Bugsink issues get plain summaries")
+            return plain_summary(issue)
+        # a session's end stops every agent process, a summary running beside it included
+        except ProcessError as error:
+            logger.warning(f"The summary of {issue.short_id} was stopped: {error}")
             return plain_summary(issue)
         return plain_summary(issue) if summary is None else summary

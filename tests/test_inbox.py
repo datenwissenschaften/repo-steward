@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from claude_agent_sdk import ClaudeAgentOptions
+from claude_agent_sdk import ClaudeAgentOptions, ProcessError
 
 from repo_steward import issues as issues_module
 from repo_steward import summary
@@ -12,7 +12,7 @@ from repo_steward.bugsink import Bugsink
 from repo_steward.config import Bugsink as BugsinkSettings
 from repo_steward.followups import AGAIN, TWICE, Outcome
 from repo_steward.inbox import QUEUED, STATE_FILE, Inbox
-from repo_steward.issues import ISSUES_FILE, Issue, IssueBoard, load_board
+from repo_steward.issues import ISSUES_FILE, Issue, IssueBoard, load_board, plain_summary
 from repo_steward.limits import CLAUDE, UsageLimit
 from repo_steward.notes import OPENED_NOTE, OWNER_NOTE, PAUSED_NOTE, REGRESSED_NOTE, RETRY_NOTE, WORKING_NOTE
 from repo_steward.sessions import RUN_FAILED, Sessions
@@ -420,3 +420,17 @@ def test_the_board_pages_bugsink_at_most_every_two_minutes(monkeypatch: pytest.M
     issue_board.poll()
 
     assert len(paged) == 1
+
+
+def test_a_summary_killed_by_the_session_cleanup_gives_a_plain_summary(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async def killed(prompt: str, options: ClaudeAgentOptions, minutes: int) -> str | None:
+        raise ProcessError("Command failed with exit code -9", exit_code=-9)
+
+    monkeypatch.setattr(summary, "work", killed)
+    issue = Issue(
+        "a1b2", "RETRO-SPEEDLAB-OPS-3", "retro-speedlab-ops", "Disk almost full: full", 4, "08:00", "08:03", "error", ""
+    )
+
+    assert Summaries(ClaudeAgentOptions(), runner(inbox(tmp_path), None))(issue) == plain_summary(issue)

@@ -10,7 +10,7 @@ description: Find the root cause of an error from Bugsink, an alert, a red CI ru
 3. **Prove it.** Write a test that fails before the fix and passes after it, as small as the bug allows.
 4. **Smallest complete change.** Change the callers, tests and fixtures the fix breaks. Add nothing that was not asked.
 5. **Checks.** Run every check of the repository until all pass.
-6. **Close the loop.** Name the Bugsink issue the change fixes with resolve_fixed, and name the commit; it resolves once the pull request is merged.
+6. **Close the loop.** Name the Bugsink issue the change fixes with resolve_fixed, and name the commit; it resolves once the pull request is merged. An issue that needs no change, because main already fixes it or its cause is gone, you resolve yourself with resolve and the reason.
 
 Never hand a bug off as a GitHub issue. If the fix does not fit the run, write in the report exactly what is done, what is missing and where, so the next run continues it.
 

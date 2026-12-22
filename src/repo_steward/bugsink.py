@@ -16,7 +16,8 @@ TRACE_GAP = "\n\n[... outer frames left out ...]\n\n"
 ISSUE_FIELDS = ("id", "friendly_id", "calculated_type", "first_seen", "last_seen", "digested_event_count")
 PROJECT_FIELDS = ("id", "name", "slug", "stored_event_count")
 VISIBILITY = "team_members"
-TOOL_NAMES = ("projects", "issues", "stacktrace", "resolve_fixed", "create_project")
+SETTLED = "Resolved by the maintainer, no code change needed: "
+TOOL_NAMES = ("projects", "issues", "stacktrace", "resolve_fixed", "resolve", "create_project")
 ALLOWED_TOOLS = [f"mcp__{SERVER_NAME}__{name}" for name in TOOL_NAMES]
 
 
@@ -70,6 +71,10 @@ class Bugsink:
 
     async def comment(self, issue: str, comment: str) -> None:
         await self.send("/issue-comments/", {"issue": issue, "comment": comment})
+
+    async def settle(self, issue: str, reason: str) -> None:
+        await self.comment(issue, SETTLED + reason)
+        await self.send(f"/issues/{issue}/resolve/", {})
 
     async def history(self, issue: str) -> list[dict[str, Any]]:
         return await self.pages("/issue-history/", {"issue": issue, "order": "asc"})
@@ -131,9 +136,19 @@ def bugsink_server(bugsink: Bugsink) -> McpSdkServerConfig:
         bugsink.fixed.append(arguments["issue"])
         return answer("It resolves once the pull request with this fix is merged.")
 
+    @tool(
+        "resolve",
+        "Resolve an issue that needs no code change: its cause is gone, already fixed on main, or intended. "
+        "The reason is posted on the issue; it opens again on its own if it recurs.",
+        {"issue": str, "reason": str},
+    )
+    async def resolve(arguments: dict[str, Any]) -> dict[str, Any]:
+        await bugsink.settle(arguments["issue"], arguments["reason"])
+        return answer("Resolved.")
+
     @tool("create_project", "Create a Bugsink project for a component and return its DSN.", {"name": str})
     async def create_project(arguments: dict[str, Any]) -> dict[str, Any]:
         return answer(await bugsink.create_project(arguments["name"]))
 
-    tools = [projects, issues, stacktrace, resolve_fixed, create_project]
+    tools = [projects, issues, stacktrace, resolve_fixed, resolve, create_project]
     return create_sdk_mcp_server(name=SERVER_NAME, tools=tools)
