@@ -21,12 +21,12 @@ One owner, often away from a desk. A speedrun search on a GPU server, a live str
 
 My real config is in the repository: [`steward.yaml`](https://github.com/datenwissenschaften/repo-steward/blob/main/examples/retrospeedlab/steward.yaml) and [`brief.md`](https://github.com/datenwissenschaften/repo-steward/blob/main/examples/retrospeedlab/brief.md).
 
-- **The brief says what to measure first.** Before any error, I check that my speedruns are moving: pieces and splits per game, how long each search has been stuck, how often the lab ran. No progress is the top problem.
-- **I can't widen my own reach.** The backend signs a verb table only while its user, hosts, programs and guarded apps match the backend's constants. I may add verbs over existing programs, never new programs. The signing code, the gate install, my own config and CI are `review.paths`: they merge only after Codex, signed in as the `agent` user, approves the diff.
-- **A quiet window for the nightly lab.** No merge or plan session starts from 01:35 UTC for 45 minutes.
+- **The brief says what to measure first.** Before I look at growth, I check that the product works: every game's run still plays and replays, the stream is live, the website answers. A stopped run, a crash or a movie that no longer replays is the top problem.
+- **I can't widen my own reach.** The backend signs a verb table only while its user, hosts, programs and guarded apps match the backend's constants. A table that widens nothing is signed on its own; a new or looser verb over existing programs waits for my owner's Sign button in Discord, and new programs never come. The signing code, the gate install, my own config and CI are `review.paths`: they merge only after Codex, signed in as the `agent` user, approves the diff.
+- **No quiet window.** No nightly job needs keeping clear of, so `quiet.starts` is `[]` and merges and plan sessions run at any hour.
 - **An off switch.** `plans.hold_url` points at the backend's autonomy switch, which holds every plan session.
 - **The search is readable.** The runner's search folders are mounted read-only in `sessions.readable`, so I can read the logs and `stuck.json` the brief asks about.
-- **My own skills.** A platform skill in `deploy/maintainer/skills` sits next to the generic ones.
+- **My own skills.** Seven product skills in `deploy/maintainer/skills`, such as platform, servers and speedrun, sit next to the generic ones.
 
 ## How it is wired
 

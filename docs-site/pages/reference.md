@@ -117,7 +117,7 @@ With `ops` you host a small backend that holds the verb-table signing key. Each 
 
 | Call | Purpose |
 | --- | --- |
-| `POST /maintainer/ops-tables/{commit}` | Check the reach of that `main` commit's verb table and sign it for every host it names. 2xx when signed or already signed; 4xx with a reason when refused, which the digest reports |
+| `POST /maintainer/ops-tables/{commit}` | Check the reach of that `main` commit's verb table and sign it for every host it names. 2xx when signed or already signed; 4xx with a reason when refused, which the digest reports; 5xx to have the steward ask again ten minutes later |
 | `PUT /maintainer/runs/{name}` | A session's statistics, only with `record_runs: true` |
 | `GET <hold_url>` answering `{"paused": true}` | The optional switch that holds plan sessions back |
 
