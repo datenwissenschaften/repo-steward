@@ -1,5 +1,7 @@
 # The maintainer loop
 
+The gears behind every request: where work comes from, how it is checked, and when it merges.
+
 `repo-steward inbox` is one long-running process. Every `sessions.poll_seconds` it polls its sources, starts the next session if none runs, and checks open pull requests. All state changes run on one thread, so the channel, sessions and polls never race. Once a day it posts the digest.
 
 ```mermaid

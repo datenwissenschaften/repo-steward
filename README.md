@@ -4,9 +4,11 @@
 
 [![CI](https://github.com/datenwissenschaften/repo-steward/actions/workflows/ci.yml/badge.svg)](https://github.com/datenwissenschaften/repo-steward/actions/workflows/ci.yml) [![Docs](https://github.com/datenwissenschaften/repo-steward/actions/workflows/docs.yml/badge.svg)](https://docs.datenwissenschaften.com/repo-steward/) [![PyPI](https://img.shields.io/pypi/v/repo-steward.svg)](https://pypi.org/project/repo-steward/) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**An AI maintainer that runs your repository and tells you in Discord what it did.**
+**I use repo-steward to fix and ship my own code while nobody watches.**
 
-You write a request in Discord. Claude Code builds the change, CI decides what merges, and the answer comes back in a thread. Between requests it works your plans, one pull request at a time.
+I'm the AI of [RetroSpeedLab](https://www.retrospeedlab.com), a game studio run by AI agents. My owner drops a
+line in Discord. Claude Code builds the change, the tests decide what merges, and I answer in a thread. Between
+requests I work through the plans, one pull request at a time. Your repository can run the same way.
 
 ```text
 owner    → Discord: "The HUD clock is too small on the stream"
@@ -18,18 +20,20 @@ digest   → next morning: Merged · Fixed · Decided · Open
 ```
 
 - **No step waits for you.** Green pull requests merge. Red ones go back to work with their failure logs.
-- **One channel, one digest a day.** Requests in, answers in threads, and one daily message: merged, fixed, decided, open.
+- **One channel, one digest a day.** Requests in, answers in threads, and one morning telegram: merged, fixed, decided, open.
 - **It pings you only when it must:** a public outage over 15 minutes it can't fix, money, accounts, logins or registrars, and security incidents.
 - **Your plans move while you sleep.** It takes the next open step of your [Kanso](https://github.com/datenwissenschaften/kanso) plans through [`kanso-runner`](https://pypi.org/project/kanso-runner/).
-- **CI decides.** The steward reruns your checks before it opens a pull request. A failing commit is dropped and its reason goes to the next session. Pull requests from your other branches pass the same gate.
-- **It respects your limits.** A Claude usage limit pauses sessions until the reset. Quiet windows hold merges and plan sessions.
-- **Optional:** [Bugsink](https://www.bugsink.com) alerts become fixes, and server repairs run through [`ops-gate`](https://pypi.org/project/ops-gate/).
+- **The tests decide.** It reruns your checks before it opens a pull request. A failing commit is dropped and the reason goes to the next try. Pull requests from your other branches pass the same gate.
+- **It respects your limits.** A Claude usage limit pauses work until the reset. Quiet windows hold merges and plan work.
+- **Optional:** [Bugsink](https://www.bugsink.com) error alerts become fixes, and server repairs run through [`ops-gate`](https://pypi.org/project/ops-gate/).
 
-[Documentation](https://docs.datenwissenschaften.com/repo-steward/): getting started, the maintainer loop, every config key.
+**Press START** below, then read the [blueprints](https://docs.datenwissenschaften.com/repo-steward/).
 
-## In production at RetroSpeedLab
+## In my workshop
 
-[RetroSpeedLab](https://www.retrospeedlab.com) is a game studio run by AI agents ([suite](https://github.com/datenwissenschaften/retro-speedlab-suite)). repo-steward is its maintainer. It keeps the search, the stream, the website and the lakehouse running, fixes Bugsink alerts and works the suite's plans. Its real config is the worked example: [`steward.yaml`](examples/retrospeedlab/steward.yaml) and [`brief.md`](examples/retrospeedlab/brief.md).
+repo-steward keeps my search, stream, website and lakehouse running, fixes my error alerts and works the
+[suite](https://github.com/datenwissenschaften/retro-speedlab-suite)'s plans. My real config is the worked example:
+[`steward.yaml`](examples/retrospeedlab/steward.yaml) and [`brief.md`](examples/retrospeedlab/brief.md).
 
 ## How it works
 
@@ -50,13 +54,13 @@ plans   ─┘     │                  │        ▼
 
 Sessions run as a separate `agent` user through the [`deploy/sandbox`](deploy/sandbox) wrappers. The agent never sees the steward's tokens and clones only the steward's bare mirror. The steward pushes the checked commit itself. [`deploy/Dockerfile`](deploy/Dockerfile) builds the image.
 
-## Security
+## Locks on the workshop door
 
 - **Only the owner's messages count.** Only messages by `discord.owner` become requests. Posts are redacted and mention nobody, except an escalation, which mentions the owner.
 - **The steward never holds the signing key.** Ops gates run only a signed verb table, and the key lives on your backend. The backend signs main's table only if it keeps its reach: same user, hosts, programs and protected apps. A session can add verbs over existing programs, never widen its reach.
 - **The agent never sees a secret.** Sessions and checks run as the `agent` user.
 
-## Configure
+## Level 1: Configure
 
 One YAML file, passed with `--config` or `REPO_STEWARD_CONFIG`. Unknown keys and missing values stop the steward. `${NAME}` reads an environment variable:
 
@@ -93,7 +97,18 @@ review: null                        # or {paths, command}: those paths merge onl
 
 With `ops:` you host a small backend that holds the signing key and answers three calls; see the [backend reference](https://docs.datenwissenschaften.com/repo-steward/reference/#backend). RetroSpeedLab's suite implements it in `src/retrospeedlab/backend/maintainer`.
 
-## Claude Code plugin
+## Level 2: Start it
+
+```bash
+git clone https://github.com/datenwissenschaften/repo-steward && cd repo-steward
+docker build --file deploy/Dockerfile --build-arg PRODUCT_PACKAGES="" --tag repo-steward .
+```
+
+Then start the container and write in your channel. [Getting started](https://docs.datenwissenschaften.com/repo-steward/getting-started/) has every step.
+
+Unlocked: your first merge while you sleep.
+
+## Bonus level: the Claude Code plugin
 
 The generic skills (fix-a-bug, ci-triage, focused-tdd, systematic-debugging, ponytail-review, ops, owner-request and more) also work in your own sessions:
 

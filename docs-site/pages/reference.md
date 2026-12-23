@@ -1,5 +1,7 @@
 # Configuration reference
 
+Every dial on the machine. Nothing has a default.
+
 ## Commands
 
 | Command | What it does |

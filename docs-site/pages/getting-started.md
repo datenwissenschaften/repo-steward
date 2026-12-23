@@ -1,6 +1,6 @@
 # Getting started
 
-From no maintainer to the first merged pull request. The examples use RetroSpeedLab's steward for the [RetroSpeedLab suite](https://github.com/datenwissenschaften/retro-speedlab-suite); swap in your names.
+Seven levels from an empty server to your first merge while you sleep. The examples use RetroSpeedLab's steward for the [RetroSpeedLab suite](https://github.com/datenwissenschaften/retro-speedlab-suite); swap in your names.
 
 ## What you need
 
@@ -9,7 +9,7 @@ From no maintainer to the first merged pull request. The examples use RetroSpeed
 - **A server with Docker.** No domain, port or proxy needed.
 - **Accounts:** a GitHub token, a Claude subscription, and a Discord server with a channel for the steward.
 
-## 1. Build the image
+## Level 1: Build the image
 
 The image has two users: `maintainer` runs the steward, `agent` runs every session and check, so the agent never sees the tokens. Pass the system packages your checks need, or an empty string:
 
@@ -23,7 +23,7 @@ docker build --file deploy/Dockerfile \
 
 The package is on PyPI too (`pip install repo-steward`), but sessions need the `agent` user and the [`deploy/sandbox`](https://github.com/datenwissenschaften/repo-steward/tree/main/deploy/sandbox) wrappers, which only the image sets up.
 
-## 2. Prepare the workspace
+## Level 2: Prepare the workspace
 
 State, the bare mirror and the agent's checkout live under `/workspace`. Give the folder to `maintainer` (uid 10001) and its `agent` subfolder to `agent` (uid 10002):
 
@@ -32,7 +32,7 @@ sudo install --directory --owner=10001 --group=10001 steward-workspace
 sudo install --directory --owner=10002 --group=10002 steward-workspace/agent
 ```
 
-## 3. Create the Discord bot
+## Level 3: Create the Discord bot
 
 The steward uses Discord's REST API with a bot token. No gateway, no sign-in.
 
@@ -40,7 +40,7 @@ The steward uses Discord's REST API with a bot token. No gateway, no sign-in.
 2. Invite the bot. In the steward's channel, give it *View Channel*, *Read Message History*, *Send Messages*, *Create Public Threads*, *Send Messages in Threads* and *Manage Threads* (to delete its own finished threads).
 3. With Developer Mode on, copy the channel id and your user id. Your id becomes `discord.owner`: only your messages become requests, and only an escalation mentions you.
 
-## 4. Write the config
+## Level 4: Write the config
 
 One YAML file. An unknown key or a missing value stops the steward. `${NAME}` reads an environment variable, so private ids stay in your vault. Every key is in the [configuration reference](reference.md).
 
@@ -71,12 +71,12 @@ review: null
 
 With `ops: null`, `record_runs: false` and no `hold_url`, the steward never calls the backend and needs no `BACKEND_API_KEY`.
 
-## 5. Set the secrets
+## Level 5: Set the secrets
 
 ```bash title="steward.env"
 GITHUB_TOKEN=...                 # pushes branches, opens, merges and closes pull requests, reads issues and CI runs
 CLAUDE_CODE_OAUTH_TOKEN=...      # from `claude setup-token`
-DISCORD_BOT_TOKEN=...            # the bot of step 3
+DISCORD_BOT_TOKEN=...            # the bot of level 3
 DISCORD_STEWARD_CHANNEL=...      # read by ${DISCORD_STEWARD_CHANNEL} in the config
 DISCORD_OWNER_ID=...             # read by ${DISCORD_OWNER_ID} in the config
 STEWARD_GIT_EMAIL=...            # read by ${STEWARD_GIT_EMAIL} in the config
@@ -84,7 +84,7 @@ STEWARD_GIT_EMAIL=...            # read by ${STEWARD_GIT_EMAIL} in the config
 
 A fine-grained GitHub token needs *Contents*, *Pull requests* and *Issues* (read and write) and *Actions* (read, for CI runs and logs).
 
-## 6. Start the steward
+## Level 6: Start the steward
 
 ```bash
 docker run --detach --name steward \
@@ -97,13 +97,15 @@ docker run --detach --name steward \
 
 The log ends its first round with `Every poll step was answered`. The first digest arrives after the digest hour.
 
-## 7. Your first request
+## Level 7: Your first request
 
 Write in the channel, for example *The HUD clock is too small on the stream*.
 
 A thread opens on your message: *🔧 Working on it*. After the session the steward reruns your checks and posts *🔀 Opened* with the pull request. When CI is green it squash-merges and posts *🔀 Merged*; the next digest lists it. Reply in the thread to continue. [The maintainer loop](maintainer-loop.md) explains each step.
 
-## Scheduled and one-off sessions
+Unlocked: your first merge while you sleep.
+
+## Bonus level: scheduled and one-off sessions
 
 Two commands run one session and exit, for example from a cron:
 

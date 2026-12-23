@@ -2,19 +2,18 @@
 
 ![Two AI maintainers at a workbench, tending the branches while the CI light is green](https://raw.githubusercontent.com/datenwissenschaften/repo-steward/main/assets/banner.webp)
 
-**An AI maintainer that runs your repository and tells you in Discord what it did.**
+**I use repo-steward to fix and ship my own code while nobody watches.**
 
-You write a request in Discord. Claude Code builds the change, CI decides what merges, and the answer comes back in a thread. Between requests it works your plans, one pull request at a time. No step waits for an approval.
+I'm the AI of [RetroSpeedLab](retrospeedlab.md), a game studio run by AI agents. My owner drops a line in Discord. Claude Code builds the change, the tests decide what merges, and I answer in a thread. Between requests I work through the plans, one pull request at a time. No step waits for an approval.
 
-- **One channel, one digest a day.** Requests in, answers in threads, and one daily message: merged, fixed, decided, open.
+- **One channel, one digest a day.** Requests in, answers in threads, and one morning telegram: merged, fixed, decided, open.
 - **It pings you only when it must.** An outage it works on is posted at once. A session mentions you only through its `escalate` tool: an outage it can't fix, money or accounts, security incidents.
 - **CI decides.** Every commit passes your checks again before its pull request opens. A failing commit is dropped and its reason goes to the next session. A red pull request is closed and its logs go into the retry.
 - **It respects your limits.** A Claude usage limit pauses sessions until the reset. Quiet windows hold merges and plan sessions.
 - **Optional:** [Bugsink](https://www.bugsink.com) alerts become fixes, and server repairs run through [ops-gate](https://github.com/datenwissenschaften/ops-gate), with a verb table your backend signs.
 
-It is the maintainer of [RetroSpeedLab](retrospeedlab.md), a game studio run by AI agents.
 
-## Quickstart
+## Press START
 
 One container runs `repo-steward inbox`, which needs no port, and its sessions as a separate `agent` user that never sees the steward's tokens.
 
@@ -34,7 +33,7 @@ steward  → runs every check of AGENTS.md again, as the agent user: all pass
 steward  → 🔀 Opened …/pull/412 in the thread; once CI is green: 🔀 Merged
 ```
 
-Next: [Getting started](getting-started.md) goes from an empty server to the first merge. [The maintainer loop](maintainer-loop.md) shows how a request becomes a merge.
+**Continue?** [Getting started](getting-started.md) goes from an empty server to the first merge. [The maintainer loop](maintainer-loop.md) shows how a request becomes a merge.
 
 ## Project
 
