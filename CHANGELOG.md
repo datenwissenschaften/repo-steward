@@ -4,6 +4,17 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-23
+
+### Added
+
+- The steward deletes its own Discord messages once they are done: an outage and its thread once Bugsink resolves the issue (unless the owner wrote in the thread), an escalation with the thread of its request, the mention of a held pull request once it merges, closes or gets a new head, the last digest when the next one posts, and an answer to a command once it is a day old. It never deletes the owner's messages, and a message already gone is fine. The bot needs Manage Threads in the channel.
+
+### Changed
+
+- `escalate(kind, what, step)` replaces `escalate(kind, text)`: the mention is the kind with what happened, then the one step only the owner can take.
+- The mention of a held pull request is a headline with its link, its title, the paths and the one step, instead of one long line with Codex's whole answer, which stays on the pull request. Its held head is kept in `held.json`, so a restart does not mention the owner again.
+
 ## [0.9.1] - 2026-12-23
 
 ### Security

@@ -33,17 +33,20 @@ class Day:
     posted: str | None
     # one line a subject in each section: its newest outcome
     lines: dict[str, dict[str, str]]
+    # the last digest's messages, deleted when the next one posts
+    messages: list[str]
 
 
-def fresh(posted: str | None) -> Day:
-    return Day(posted, {MERGED: {}, FIXED: {}, DECIDED: {}})
+def fresh(posted: str | None, messages: list[str]) -> Day:
+    return Day(posted, {MERGED: {}, FIXED: {}, DECIDED: {}}, messages)
 
 
-# repo-steward 0.7.1 kept each section as a list of lines: they go, and the day it last posted stays
+# repo-steward 0.7.1 kept each section as a list of lines: they go, and the day it last posted stays;
+# 0.9 kept no messages
 def day_of(document: dict[str, Any]) -> Day:
     if any(isinstance(found, list) for found in document["lines"].values()):
-        return fresh(document["posted"])
-    return Day(**document)
+        return fresh(document["posted"], [])
+    return Day(document["posted"], document["lines"], document.get("messages", []))
 
 
 def clipped(line: str, longest: int) -> str:
@@ -98,7 +101,7 @@ class Digest:
         self.channel = channel
         self.zone = settings.time_zone
         self.hour = settings.digest_hour
-        self.day = loaded(self.path, day_of, fresh(None))
+        self.day = loaded(self.path, day_of, fresh(None, []))
 
     # a subject's outcome replaces its earlier one; steps on the way and Bugsink's comments are no outcome
     def add(self, subject: str | None, text: str) -> None:
@@ -127,9 +130,13 @@ class Digest:
         if local.hour < self.hour or self.day.posted == local.date().isoformat():
             return False
         told = facts(self.day.lines, [clipped(redacted(line), LONGEST_LINE) for line in still_open()])
-        for embed in embeds(local.date(), fields(worded(told) if told else told)):
-            self.channel.show(embed)
-        self.day = fresh(local.date().isoformat())
+        # the last digest goes first, so a failed delete posts no second digest
+        while self.day.messages:
+            self.channel.delete(self.day.messages[0])
+            del self.day.messages[0]
+            self.save()
+        shown = [self.channel.show(embed) for embed in embeds(local.date(), fields(worded(told) if told else told))]
+        self.day = fresh(local.date().isoformat(), shown)
         self.save()
         return True
 

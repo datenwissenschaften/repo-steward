@@ -39,7 +39,7 @@ class Threads:
         self.digest = digest
 
     def open(self, thread: str, text: str, alert: bool, discord: str | None) -> None:
-        self.known[thread] = Thread(alert=alert, text=redacted(text), opened=stamp(), notes=[], discord=discord)
+        self.known[thread] = Thread(alert, redacted(text), stamp(), [], discord, [])
         self.save()
 
     # a note reaches the digest, and the owner's Discord thread at once when the thread has one
@@ -62,12 +62,27 @@ class Threads:
     def again(self, thread: str, source: str, lead: str) -> Request:
         return Request(source, new_id(), thread, history(lead, self.known[thread]))
 
+    def mentioned(self, thread: str, message: str) -> None:
+        if thread not in self.known:
+            logger.info(f"Thread {thread} is gone, so its mention {message} stays")
+            return
+        self.known[thread].mentions.append(message)
+        self.save()
+
     def of(self, discord: str) -> str | None:
         return next((thread for thread, kept in self.known.items() if kept.discord == discord), None)
 
+    # its messages go first, so a failed delete leaves the thread to be removed again
     def remove(self, thread: str) -> None:
         if thread not in self.known:
             return
+        kept = self.known[thread]
+        for message in kept.mentions:
+            self.channel.delete(message)
+        # an alert's Discord thread starts on the steward's own message; one the owner wrote in keeps their words
+        if kept.alert and kept.discord is not None and all(note.author != OWNER_LABEL for note in kept.notes):
+            self.channel.delete_thread(kept.discord)
+            self.channel.delete(kept.discord)
         del self.known[thread]
         self.save()
         logger.info(f"Thread {thread} is deleted")

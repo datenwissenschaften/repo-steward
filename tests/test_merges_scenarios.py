@@ -9,7 +9,7 @@ from repo_steward.inbox import Inbox
 from repo_steward.merges import OTHER_WAITS, Merges
 from repo_steward.notes import CONFLICT_NOTE, MERGED_NOTE
 from repo_steward.reviews import OWNER_MERGE_NOTE, UNREVIEWED, VERDICT_NOTE
-from tests.fake_discord import OWNER, fake_of
+from tests.fake_discord import CHANNEL, OWNER, fake_of
 from tests.test_inbox import PULL_REQUEST, notes
 from tests.test_merges import (
     APPROVES,
@@ -103,11 +103,35 @@ def quiet(desk: Desk) -> None:
     desk["quiet"] = held(datetime.now(UTC) - timedelta(minutes=10))
 
 
+@given("the steward checked its pull requests")
 @when("the steward checks its pull requests")
+@when("the steward restarts and checks its pull requests")
 def check(desk: Desk) -> None:
     owner_inbox, watch = watcher(desk["tmp_path"], desk["quiet"], desk["command"])
     checked(watch)
     desk["inbox"], desk["watch"] = owner_inbox, watch
+
+
+@when("the steward checks its pull requests again")
+def check_again(desk: Desk) -> None:
+    desk["mention"] = desk["watch"].reviews.held[PULL_REQUEST].mention
+    checked(desk["watch"])
+
+
+@when("the pull request is merged by hand")
+def merged_by_hand(desk: Desk) -> None:
+    desk["github"].open = False
+
+
+@when("the pull request gets a new head")
+def new_head(desk: Desk) -> None:
+    desk["github"].pull = {**PULL, "head": {**HEAD, "sha": "abc999"}}
+
+
+@then("the owner's mention of the held head is deleted")
+def mention_deleted(desk: Desk) -> None:
+    owner_inbox: Inbox = desk["inbox"]
+    assert fake_of(owner_inbox.channel).deleted == [f"{CHANNEL}/messages/{desk['mention']}"]
 
 
 @when("the steward checks its pull requests twice")
@@ -176,7 +200,14 @@ def owner_mentioned(desk: Desk) -> None:
     owner_inbox: Inbox = desk["inbox"]
     posted = fake_of(owner_inbox.channel).posted
     [mention] = [body["content"] for _, body in posted if body["allowed_mentions"] == {"users": [OWNER]}]
-    assert desk["github"].pull["html_url"] in mention and ".github/workflows/ci.yml" in mention
+    headline, title, changes, step = mention.splitlines()
+    url, number = desk["github"].pull["html_url"], desk["github"].pull["number"]
+    assert headline == f"<@{OWNER}> 🔐 [#{number}](<{url}>) waits for your merge"
+    assert title == desk["github"].pull["title"]
+    assert (
+        changes.startswith("It changes .github/workflows/ci.yml, and Codex ")
+        and step == "👉 Merge or close it on GitHub."
+    )
 
 
 @then("the pull request is closed and the thread is queued again to start from the current main")

@@ -46,6 +46,14 @@ from repo_steward.threads import title
 
 INBOX_LOG = "inbox.log"
 
+
+def unkept(message: str) -> None:
+    logger.info(f"The mention {message} has no thread, so it stays until the owner deletes it")
+
+
+# a session without a thread tells its steps only in the log
+LOGGED = (logger.info, unkept)
+
 app = typer.Typer(help="An AI maintainer that runs your repository.")
 ConfigFile = Annotated[Path, typer.Option("--config", envvar="REPO_STEWARD_CONFIG", help="the steward's YAML config")]
 
@@ -54,7 +62,7 @@ ConfigFile = Annotated[Path, typer.Option("--config", envvar="REPO_STEWARD_CONFI
 def run(config: ConfigFile) -> None:
     """Run one scheduled session on the most important work of the repository."""
     try:
-        maintain(load_config(config), None, logger.info, None)
+        maintain(load_config(config), None, LOGGED, None)
     except UsageLimit as limit:
         logger.warning(f"{limit}; the scheduled run is skipped")
 
@@ -62,7 +70,7 @@ def run(config: ConfigFile) -> None:
 @app.command()
 def ask(config: ConfigFile, message: Annotated[str, typer.Option()]) -> None:
     """Run one session on a request."""
-    maintain(load_config(config), message, logger.info, None)
+    maintain(load_config(config), message, LOGGED, None)
 
 
 # the inbox reads the mirror only while no session holds it
@@ -89,9 +97,12 @@ def board(config: Config, inbox: Inbox, written: Summaries) -> IssueBoard | None
     return IssueBoard(bugsink, inbox, written, WORKSPACE, config.bugsink.server_projects)
 
 
-# a line from another thread, such as a session's ops step, reaches its thread through the loop
-def told(loop: Loop, inbox: Inbox, thread: str) -> Callable[[str], None]:
-    return lambda text: loop.call(partial(inbox.threads.note, thread, text))
+# a line from another thread, such as a session's ops step or its mention, reaches its thread through the loop
+def told(loop: Loop, inbox: Inbox, thread: str) -> tuple[Callable[[str], None], Callable[[str], None]]:
+    return (
+        lambda text: loop.call(partial(inbox.threads.note, thread, text)),
+        lambda message: loop.call(partial(inbox.threads.mentioned, thread, message)),
+    )
 
 
 def no_table() -> None:
@@ -151,11 +162,11 @@ def inbox(config: ConfigFile) -> None:
     sessions = Sessions(owner_inbox, handle, lambda: plans.busy())
     written = summaries(settings, sessions)
     issues = board(settings, owner_inbox, written)
-    start = partial(maintain, settings, say=logger.info, issue=None)
+    start = partial(maintain, settings, told=LOGGED, issue=None)
     read = partial(plan_texts, settings, token)
     plans = Plans(sessions, settings.repository, settings.quiet, token, read, start, held(settings))
     merged, ops_steps = server_steps(settings, token, digest)
-    reviews = None if settings.review is None else Reviews(owner_inbox, settings.review, token)
+    reviews = None if settings.review is None else Reviews(owner_inbox, settings.review, token, WORKSPACE)
     merges = Merges(owner_inbox, settings.repository, settings.quiet, token, merged, reviews)
     owner = OwnerMessages(WORKSPACE, owner_inbox)
 

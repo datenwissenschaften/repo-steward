@@ -45,6 +45,7 @@ class FakeGithub:
     def __init__(self, monkeypatch: pytest.MonkeyPatch, runs: list[dict[str, Any]]) -> None:
         self.runs = runs
         self.pull: dict[str, Any] = PULL
+        self.open = True
         self.merged: list[int] = []
         self.deleted: list[str] = []
         monkeypatch.setattr(merges, "open_pulls", self.open_pulls)
@@ -80,7 +81,7 @@ class FakeGithub:
         return f"{repository}: E   java.lang.OutOfMemoryError: Java heap space"
 
     def open_pulls(self, token: str, repository: str) -> list[dict[str, Any]]:
-        return [self.pull]
+        return [self.pull] if self.open else []
 
     def is_mergeable(self, token: str, repository: str, number: int) -> bool | None:
         return self.mergeable
@@ -113,7 +114,7 @@ def watcher(tmp_path: Path, quiet: QuietWindows, command: tuple[str, ...] | None
     assert config.review is not None
     repository = config.repository.model_copy(update={"name": REPOSITORY})
     reviewed = config.review.model_copy(update={"command": command})
-    review = None if command is None else Reviews(owner_inbox, reviewed, "token")
+    review = None if command is None else Reviews(owner_inbox, reviewed, "token", tmp_path)
     return owner_inbox, Merges(owner_inbox, repository, quiet, "token", Pokes(), review)
 
 

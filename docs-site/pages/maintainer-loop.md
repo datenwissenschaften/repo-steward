@@ -48,7 +48,7 @@ Every two minutes the steward looks at every open pull request from a branch of 
 
 - **CI passed** on its head commit;
 - **no quiet window** is open;
-- **the reviewer approves**, when it touches a path starting with one of `review.paths`, such as `.github/` or `deploy/ops/`. The steward runs `review.command` once per head on the diff and posts the verdict on the pull request, in its thread or the digest. An objection to one of its own closes it and queues its thread again with the objection; when the next pull request of that thread draws an objection too, when it is another session's, or when the reviewer cannot run, it waits for your merge and the steward mentions you once. With `review: null` the steward merges every green pull request.
+- **the reviewer approves**, when it touches a path starting with one of `review.paths`, such as `.github/` or `deploy/ops/`. The steward runs `review.command` once per head on the diff and posts the verdict on the pull request, in its thread or the digest. An objection to one of its own closes it and queues its thread again with the objection; when the next pull request of that thread draws an objection too, when it is another session's, or when the reviewer cannot run, it waits for your merge and the steward mentions you once: the pull request, its paths and the one step, to merge or close it. That mention goes once the pull request merges, closes or gets a new head. With `review: null` the steward merges every green pull request.
 
 A pull request of its own whose CI fails is closed, its branch deleted, and its thread queued again with the failed steps' logs, so the next session fixes the cause. When the failure has nothing to do with the change, the session is told to fix the tests or the CI setup instead.
 
@@ -91,7 +91,19 @@ The gates run a table only with a signature from your backend. Once at start and
 
 ## Escalations
 
-Sessions decide on their own. Their `escalate(kind, text)` tool is the only message that mentions the owner, for three kinds: `outage`, a public outage over 15 minutes it cannot fix; `money_or_account`, anything that needs money, an account, a login or a registrar; and `security`, a security incident. Any other kind is refused, and the session decides itself.
+Sessions decide on their own. Their `escalate(kind, what, step)` tool is the only message that mentions the owner, for three kinds: `outage`, a public outage over 15 minutes it cannot fix; `money_or_account`, anything that needs money, an account, a login or a registrar; and `security`, a security incident. Any other kind is refused, and the session decides itself. The mention is two lines, the kind with what happened and then the one step only the owner can take, and it goes with the thread of its request.
+
+## Tidy channel
+
+The steward deletes its own messages once they are done, and never what the owner wrote:
+
+- an outage and its Discord thread once Bugsink resolves the issue, unless the owner wrote in the thread;
+- an escalation when the thread of its request goes; one of a plan session has no thread and stays;
+- the mention of a held pull request once it merges, closes or gets a new head;
+- the last digest when the next one posts;
+- an answer to a command after the digest, once it is a day old.
+
+A message someone already deleted is fine. The ids are kept in the steward's state files, so a restart keeps them.
 
 ## The digest
 

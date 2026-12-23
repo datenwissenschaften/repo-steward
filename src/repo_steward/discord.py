@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from functools import cached_property
 from typing import Any
 
@@ -15,6 +16,13 @@ ARCHIVE_MINUTES = 10080
 # a message the owner writes, or a reply to one; the thread starter and other system messages carry no request
 WRITTEN = (0, 19)
 SILENT: dict[str, list[str]] = {"parse": []}
+# a message id is a snowflake: its high bits count the milliseconds since Discord's epoch, the start of 2015
+EPOCH_MS = 1420070400000
+TIME_SHIFT = 22
+
+
+def posted_at(message: str) -> datetime:
+    return datetime.fromtimestamp(((int(message) >> TIME_SHIFT) + EPOCH_MS) / 1000, UTC)
 
 
 def fitted(text: str) -> str:
@@ -41,20 +49,34 @@ class Channel:
     def post(self, text: str) -> str:
         return self.send(self.id, {"content": fitted(text), "allowed_mentions": SILENT})
 
-    def show(self, embed: dict[str, Any]) -> None:
-        self.send(self.id, {"embeds": [embed], "allowed_mentions": SILENT})
+    def show(self, embed: dict[str, Any]) -> str:
+        return self.send(self.id, {"embeds": [embed], "allowed_mentions": SILENT})
 
     def say(self, thread: str, text: str) -> None:
         self.send(thread, {"content": fitted(text), "allowed_mentions": SILENT})
 
-    def reply(self, message: str, text: str) -> None:
+    def reply(self, message: str, text: str) -> str:
         reference = {"message_id": message, "fail_if_not_exists": False}
-        self.send(self.id, {"content": fitted(text), "allowed_mentions": SILENT, "message_reference": reference})
+        return self.send(self.id, {"content": fitted(text), "allowed_mentions": SILENT, "message_reference": reference})
 
     # the only message that mentions the owner
-    def mention(self, text: str) -> None:
+    def mention(self, text: str) -> str:
         body = {"content": fitted(f"<@{self.owner}> {text}"), "allowed_mentions": {"users": [self.owner]}}
-        self.send(self.id, body)
+        return self.send(self.id, body)
+
+    # the steward deletes only its own messages; one already gone is fine
+    def delete(self, message: str) -> None:
+        self.removed(f"/channels/{self.id}/messages/{message}")
+
+    # deleting a thread takes the messages in it, not the message it started on
+    def delete_thread(self, thread: str) -> None:
+        self.removed(f"/channels/{thread}")
+
+    def removed(self, path: str) -> None:
+        with self.client() as discord:
+            response = discord.delete(path)
+        if response.status_code != httpx.codes.NOT_FOUND:
+            response.raise_for_status()
 
     # a thread started on a message has the message's id
     def thread(self, message: str, name: str) -> str:

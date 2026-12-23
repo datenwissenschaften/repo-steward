@@ -83,7 +83,7 @@ def fails(desk: Desk, check: str) -> None:
 def works(desk: Desk) -> None:
     said: list[str] = []
     desk["outcome"] = maintain.session(
-        desk["config"], "2026-12-04T0100", "ValueError: unknown button", said.append, ISSUE
+        desk["config"], "2026-12-04T0100", "ValueError: unknown button", (said.append, said.append), ISSUE
     )
 
 

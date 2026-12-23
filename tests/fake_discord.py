@@ -1,5 +1,6 @@
 import json
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -7,7 +8,7 @@ import httpx
 
 from repo_steward.config import Config
 from repo_steward.digest import Digest
-from repo_steward.discord import Channel
+from repo_steward.discord import EPOCH_MS, TIME_SHIFT, Channel
 from repo_steward.inbox import Inbox
 
 OWNER = "1100000000000000002"
@@ -23,6 +24,10 @@ def fake_of(channel: Channel) -> "FakeDiscord":
     return FAKES[channel]
 
 
+def snowflake(at: datetime) -> int:
+    return (int(at.timestamp() * 1000) - EPOCH_MS) << TIME_SHIFT
+
+
 def written(id: str, author: str, content: str) -> dict[str, Any]:
     return {"id": id, "type": 0, "author": {"id": author}, "content": content}
 
@@ -35,6 +40,9 @@ class FakeDiscord:
         self.threads: dict[str, str] = {}
         self.messages: dict[str, list[dict[str, Any]]] = {CHANNEL: []}
         self.next = 1200000000000000000
+        # what the steward deleted, by its path under /channels; a path in gone was deleted by someone else
+        self.deleted: list[str] = []
+        self.gone: set[str] = set()
 
     def channel(self, config: Config) -> Channel:
         channel = Channel("bot-token", config.discord, httpx.MockTransport(self.respond))
@@ -54,6 +62,12 @@ class FakeDiscord:
     def respond(self, request: httpx.Request) -> httpx.Response:
         assert request.headers["Authorization"] == "Bot bot-token"
         parts = request.url.path.removeprefix("/api/v10/").split("/")
+        if request.method == "DELETE":
+            path = "/".join(parts[1:])
+            if path in self.gone:
+                return httpx.Response(404, json={"message": "Unknown Message"})
+            self.deleted.append(path)
+            return httpx.Response(204)
         if request.method == "POST" and parts[-1] == "threads":
             self.threads[parts[3]] = json.loads(request.content)["name"]
             self.messages.setdefault(parts[3], [])

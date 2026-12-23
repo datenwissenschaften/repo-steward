@@ -101,7 +101,7 @@ One YAML file, validated once at start. Every key below is required: there are n
 | `REPO_STEWARD_CONFIG` | Unless `--config` is given | The path of the config file |
 | `GITHUB_TOKEN` | Always | Pushes the checked branches, opens, merges and closes pull requests, reads issues and CI runs |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Always | Claude Code's sessions, passed through to the `agent` user |
-| `DISCORD_BOT_TOKEN` | Always | The bot that reads the owner's channel, posts and starts threads there, and sends a session's escalation; it needs the Message Content intent |
+| `DISCORD_BOT_TOKEN` | Always | The bot that reads the owner's channel, posts and starts threads there, sends a session's escalation and deletes its own messages and threads once they are done; it needs the Message Content intent and Manage Threads in the channel |
 | `BACKEND_API_KEY` | With `ops`, `record_runs: true` or a `hold_url` | Sent as `X-API-Key` on every call to the backend |
 | `BUGSINK_API_TOKEN` | With `bugsink` | Reads Bugsink issues and comments on them |
 | `BUGSINK_DSN` | Optional | Reports the steward's own errors to Bugsink or Sentry, with every secret scrubbed |

@@ -41,6 +41,8 @@ class Thread:
     notes: list[Note]
     # the Discord thread the owner reads it in, or None when only the digest tells of it
     discord: str | None
+    # the owner's mentions of its sessions, deleted with the thread
+    mentions: list[str]
 
 
 @dataclass(slots=True, frozen=True)
@@ -67,6 +69,8 @@ class State:
     pending: list[Request]
     threads: dict[str, Thread]
     plans: PlanWork
+    # the answers to the owner's commands, deleted once they are a day old
+    replies: list[str]
 
 
 def new_id() -> str:
@@ -100,9 +104,9 @@ def thread_of(document: Any) -> Thread:
     notes = [Note(**note) for note in document["notes"]]
     # a thread of 0.6 lived in the console, which 0.7 replaced with Discord
     discord = document.get("discord")
-    return Thread(
-        alert=document["alert"], text=document["text"], opened=document["opened"], notes=notes, discord=discord
-    )
+    # a thread of 0.9 kept no mentions
+    mentions = document.get("mentions", [])
+    return Thread(document["alert"], document["text"], document["opened"], notes, discord, mentions)
 
 
 # one-time migration of the 0.4 shape: its newest paused thread of the plan, paused since the load
@@ -125,12 +129,14 @@ def state_of(document: Any) -> State:
         pending=[Request(**request) for request in document["pending"]],
         threads=threads,
         plans=plans_of(document["plans"], threads),
+        # an inbox of 0.9 kept no replies
+        replies=document.get("replies", []),
     )
 
 
 def load_state(path: Path) -> State:
     idle = PlanWork(paused=False, first=None, plan=None, step=None, pull=None, note=None, failures=0, stopped=[])
-    return loaded(path, state_of, State(pending=[], threads={}, plans=idle))
+    return loaded(path, state_of, State(pending=[], threads={}, plans=idle, replies=[]))
 
 
 def save_state(path: Path, state: State) -> None:

@@ -37,7 +37,7 @@ sudo install --directory --owner=10002 --group=10002 steward-workspace/agent
 The steward talks to Discord through its REST API with a bot token; it needs no gateway and no sign-in.
 
 1. In the Discord developer portal, create an application and add a bot. Turn on the *Message Content* intent, so the bot can read what you write.
-2. Invite the bot to your server and give it, in the steward's channel, *View Channel*, *Read Message History*, *Send Messages*, *Create Public Threads* and *Send Messages in Threads*.
+2. Invite the bot to your server and give it, in the steward's channel, *View Channel*, *Read Message History*, *Send Messages*, *Create Public Threads*, *Send Messages in Threads* and *Manage Threads*, which lets it delete its own threads once they are done.
 3. Copy the channel's id and your own user id (Developer Mode, then *Copy Channel ID* and *Copy User ID*). Your id becomes `discord.owner`: only your messages become requests, and only an escalation mentions you.
 
 ## 4. Write the config
