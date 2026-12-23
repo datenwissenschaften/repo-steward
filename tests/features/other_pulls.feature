@@ -22,3 +22,10 @@ Feature: Every green pull request merges, not only the steward's
     When the steward checks its pull requests twice
     Then the other pull request stays open
     And the digest says once that its CI failed
+
+  Scenario: Another green pull request on the owner's paths mentions the owner once
+    Given CI passed
+    And the pull request changes .github/workflows/ci.yml
+    When the steward checks its pull requests twice
+    Then the other pull request stays open
+    And the owner is mentioned once with the pull request and the paths

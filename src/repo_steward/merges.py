@@ -5,6 +5,7 @@ from typing import Any
 from loguru import logger
 
 from repo_steward.config import QuietWindows, Repository
+from repo_steward.escalations import escalated
 from repo_steward.github import (
     CI_FAILED,
     CI_PASSED,
@@ -110,16 +111,16 @@ class Merges:
         waits = BUGSINK_CONFIRMS if self.inbox.threads.known[thread].alert else ""
         self.inbox.threads.note(thread, MERGED_NOTE.format(url=pull["html_url"]) + waits)
 
-    # shortcut: the held heads are kept in memory, so a restart tells the thread once more
+    # shortcut: the held heads are kept in memory, so a restart mentions the owner once more
     def owners(self, repository: str, pull: dict[str, Any], thread: str | None) -> bool:
         found = pull_files(self.token, repository, pull["number"])
         paths = [path for path in found if path.startswith(self.repository.owner_paths)]
         if not paths:
             return False
         if pull["head"]["sha"] not in self.held:
-            self.held.add(pull["head"]["sha"])
             note = OWNER_MERGE_NOTE.format(url=pull["html_url"], paths=", ".join(paths))
-            logger.info(note)
+            escalated(self.inbox.channel, "security", note)
+            self.held.add(pull["head"]["sha"])
             if thread is not None:
                 self.inbox.threads.note(thread, note)
         return True

@@ -37,6 +37,7 @@ Feature: CI decides, the owner keeps the keys
     When the steward checks its pull requests
     Then the pull request is not merged
     And the thread hears once that it needs the owner's merge
+    And the owner is mentioned once with the pull request and the paths
 
   Scenario: Without owner paths a green change to CI merges
     Given CI passed

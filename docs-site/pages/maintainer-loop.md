@@ -48,7 +48,7 @@ Every two minutes the steward looks at every open pull request from a branch of 
 
 - **CI passed** on its head commit;
 - **no quiet window** is open;
-- **no owner path** is touched. A pull request that changes a path starting with one of `repository.owner_paths`, such as `.github/` or `deploy/`, waits for your merge, and its thread says so. With `owner_paths: []` the steward merges every green pull request.
+- **no owner path** is touched. A pull request that changes a path starting with one of `repository.owner_paths`, such as `.github/` or `deploy/`, waits for your merge: the steward mentions you once per head with its link and the paths, and its thread says so. With `owner_paths: []` the steward merges every green pull request.
 
 A pull request of its own whose CI fails is closed, its branch deleted, and its thread queued again with the failed steps' logs, so the next session fixes the cause. When the failure has nothing to do with the change, the session is told to fix the tests or the CI setup instead.
 
