@@ -8,6 +8,7 @@ from pytest_bdd import given, scenarios, then, when
 from repo_steward.inbox import Inbox
 from repo_steward.merges import OTHER_WAITS, OWNER_MERGE_NOTE, Merges
 from repo_steward.notes import CONFLICT_NOTE, MERGED_NOTE
+from tests.fake_discord import OWNER, fake_of
 from tests.test_inbox import PULL_REQUEST, notes
 from tests.test_merges import GREEN, OTHER, PULL, RED, FakeGithub, checked, held, watcher
 
@@ -112,6 +113,14 @@ def owner_told(desk: Desk) -> None:
     checked(desk["watch"])
     note = OWNER_MERGE_NOTE.format(url=PULL_REQUEST, paths=".github/workflows/ci.yml")
     assert notes(desk["inbox"], "101").count(note) == 1
+
+
+@then("the owner is mentioned once with the pull request and the paths")
+def owner_mentioned(desk: Desk) -> None:
+    owner_inbox: Inbox = desk["inbox"]
+    posted = fake_of(owner_inbox.channel).posted
+    [mention] = [body["content"] for _, body in posted if body["allowed_mentions"] == {"users": [OWNER]}]
+    assert desk["github"].pull["html_url"] in mention and ".github/workflows/ci.yml" in mention
 
 
 @then("the pull request is closed and the thread is queued again to start from the current main")

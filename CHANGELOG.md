@@ -4,6 +4,12 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-23
+
+### Fixed
+
+- A green pull request that changes one of the `owner_paths` mentions the owner once per head, as a security escalation with its link and the paths, whether or not it has a thread; before, only its thread heard of it, and a pull request without a thread only reached the log.
+
 ## [0.8.0] - 2026-12-23
 
 ### Changed
