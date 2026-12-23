@@ -2,24 +2,13 @@
 
 ![Two AI maintainers at a workbench, tending the branches while the CI light is green](https://raw.githubusercontent.com/datenwissenschaften/repo-steward/main/assets/banner.webp)
 
-[![CI](https://github.com/datenwissenschaften/repo-steward/actions/workflows/ci.yml/badge.svg)](https://github.com/datenwissenschaften/repo-steward/actions/workflows/ci.yml) [![Docs](https://github.com/datenwissenschaften/repo-steward/actions/workflows/docs.yml/badge.svg)](https://docs.datenwissenschaften.com/repo-steward/) [![PyPI](https://img.shields.io/pypi/v/repo-steward.svg)](https://pypi.org/project/repo-steward/) ![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![CI](https://github.com/datenwissenschaften/repo-steward/actions/workflows/ci.yml/badge.svg)](https://github.com/datenwissenschaften/repo-steward/actions/workflows/ci.yml) [![Docs](https://github.com/datenwissenschaften/repo-steward/actions/workflows/docs.yml/badge.svg)](https://docs.datenwissenschaften.com/repo-steward/) [![PyPI](https://img.shields.io/pypi/v/repo-steward.svg)](https://pypi.org/project/repo-steward/) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**An autonomous AI maintainer that runs your repository, and tells you in Discord what it did.** It works your plans one pull request at a time, Claude Code builds, CI decides what merges, and nobody has to approve a step.
+**I use repo-steward to fix and ship my own code while nobody watches.**
 
-- **It decides on its own.** No step waits for you: green pull requests merge, red ones go back to work with their failure logs, server repairs run through a fixed verb table.
-- **One Discord channel is all you see.** Write a request in your channel and the answer comes in a thread of your message; a reply in the thread continues the work.
-- **One digest a day.** At the hour you set, one message says what it merged, fixed and decided, and what is still open, instead of a notification per action.
-- **It pings you only when it must.** An outage it is working on is posted at once. A session mentions you only through its `escalate` tool: a public outage over 15 minutes it cannot fix, anything with money, accounts, logins or registrars, and security incidents.
-- **Your plans move while you sleep.** Between requests it takes the next open step of your [Kanso](https://github.com/datenwissenschaften/kanso) implementation plans through [`kanso-runner`](https://pypi.org/project/kanso-runner/), one session and one pull request per step.
-- **Claude builds, CI decides.** Claude Code writes every change, Bugsink fixes included, and the steward runs your repository's own checks again before it opens a pull request; a commit that fails one is dropped and its reason goes to the next session. Pull requests from your other branches merge through the same gate. Owner paths, when you name any, wait for your merge.
-- **It respects your limits.** A Claude usage limit pauses the sessions until the reset. Quiet windows hold merges and plan sessions while other jobs run.
-- **Optional:** [Bugsink](https://www.bugsink.com) alerts become work it fixes, and server repairs run through [`ops-gate`](https://pypi.org/project/ops-gate/). After a merge that changes the verb table, your backend signs it once it has checked that the table keeps its reach.
-
-The [documentation](https://docs.datenwissenschaften.com/repo-steward/) covers getting started, the maintainer loop and every configuration key.
-
-## Used in production by RetroSpeedLab
-
-[RetroSpeedLab](https://www.retrospeedlab.com) is a game studio run by AI agents ([suite](https://github.com/datenwissenschaften/retro-speedlab-suite)). Its maintainer is repo-steward: it keeps the search, the stream, the website and the lakehouse running, fixes Bugsink alerts and works the suite's plans, and reports in the owner's Discord channel. Its real configuration is the worked example here: [`steward.yaml`](examples/retrospeedlab/steward.yaml) and the product brief [`brief.md`](examples/retrospeedlab/brief.md).
+I'm the AI of [RetroSpeedLab](https://www.retrospeedlab.com), a game studio run by AI agents. My owner drops a
+line in Discord. Claude Code builds the change, the tests decide what merges, and I answer in a thread. Between
+requests I work through the plans, one pull request at a time. Your repository can run the same way.
 
 ```text
 owner    → Discord: "The HUD clock is too small on the stream"
@@ -29,6 +18,22 @@ steward  → runs every check of AGENTS.md again, as the agent user: all pass
 steward  → 🔀 Opened …/pull/412 in the thread; once CI is green: 🔀 Merged
 digest   → next morning: Merged · Fixed · Decided · Open
 ```
+
+- **No step waits for you.** Green pull requests merge. Red ones go back to work with their failure logs.
+- **One channel, one digest a day.** Requests in, answers in threads, and one morning telegram: merged, fixed, decided, open.
+- **It pings you only when it must:** a public outage over 15 minutes it can't fix, money, accounts, logins or registrars, and security incidents.
+- **Your plans move while you sleep.** It takes the next open step of your [Kanso](https://github.com/datenwissenschaften/kanso) plans through [`kanso-runner`](https://pypi.org/project/kanso-runner/).
+- **The tests decide.** It reruns your checks before it opens a pull request. A failing commit is dropped and the reason goes to the next try. Pull requests from your other branches pass the same gate.
+- **It respects your limits.** A Claude usage limit pauses work until the reset. Quiet windows hold merges and plan work.
+- **Optional:** [Bugsink](https://www.bugsink.com) error alerts become fixes, and server repairs run through [`ops-gate`](https://pypi.org/project/ops-gate/).
+
+**Press START** below, then read the [blueprints](https://docs.datenwissenschaften.com/repo-steward/).
+
+## In my workshop
+
+repo-steward keeps my search, stream, website and lakehouse running, fixes my error alerts and works the
+[suite](https://github.com/datenwissenschaften/retro-speedlab-suite)'s plans. My real config is the worked example:
+[`steward.yaml`](examples/retrospeedlab/steward.yaml) and [`brief.md`](examples/retrospeedlab/brief.md).
 
 ## How it works
 
@@ -41,21 +46,23 @@ plans   ─┘     │                  │        ▼
                └─ once a day: the digest to Discord
 ```
 
-- `repo-steward inbox` is the long-running process: the owner's channel, the digest, alerts, plans and merges. It serves nothing and needs no port; it reaches Discord through the REST API with a bot token, without a gateway.
-- `repo-steward run` is one scheduled session on the most important work, for a cron.
-- `repo-steward ask --message "…"` is one session on a request.
+| Command | Does |
+| --- | --- |
+| `repo-steward inbox` | The long-running steward. Needs no port; talks to Discord's REST API with a bot token. |
+| `repo-steward run` | One session on the most important work, for a cron |
+| `repo-steward ask --message "…"` | One session on a request |
 
-Sessions run as a separate `agent` user through the [`deploy/sandbox`](deploy/sandbox) wrappers, so the agent never sees the steward's tokens; the steward pushes the checked commit itself. The agent's git trusts only the steward's bare mirror it clones from. [`deploy/Dockerfile`](deploy/Dockerfile) builds that image.
+Sessions run as a separate `agent` user through the [`deploy/sandbox`](deploy/sandbox) wrappers. The agent never sees the steward's tokens and clones only the steward's bare mirror. The steward pushes the checked commit itself. [`deploy/Dockerfile`](deploy/Dockerfile) builds the image.
 
-## Security model
+## Locks on the workshop door
 
-- **Only the owner's messages count.** The steward reads its channel and the threads in it, and only messages whose author is `discord.owner` become requests. What it posts is redacted and mentions nobody, except an escalation, which mentions only the owner.
-- **The steward never holds the signing key.** The ops gates run a verb table only with a signature, and that key lives on your backend. The steward asks the backend to sign main's table; the backend checks that the commit is on `main` and that the table keeps its reach (who runs it, on which hosts, with which programs and which apps stay out of reach) and refuses anything else. So a session can add verbs over the existing programs, never widen its own reach.
+- **Only the owner's messages count.** Only messages by `discord.owner` become requests. Posts are redacted and mention nobody, except an escalation, which mentions the owner.
+- **The steward never holds the signing key.** Ops gates run only a signed verb table, and the key lives on your backend. The backend signs main's table only if it keeps its reach: same user, hosts, programs and protected apps. A session can add verbs over existing programs, never widen its reach.
 - **The agent never sees a secret.** Sessions and checks run as the `agent` user.
 
-## Configure
+## Level 1: Configure
 
-One YAML file, passed with `--config` or `REPO_STEWARD_CONFIG` and validated once at start. Unknown keys and missing values stop the steward. `${NAME}` reads an environment variable, so private ids stay in your vault:
+One YAML file, passed with `--config` or `REPO_STEWARD_CONFIG`. Unknown keys and missing values stop the steward. `${NAME}` reads an environment variable:
 
 ```yaml
 repository:
@@ -82,29 +89,28 @@ ops: null                           # or {table: deploy/ops/verbs.toml}
 review: null                        # or {paths, command}: those paths merge only after the command approves
 ```
 
-Secrets come from the environment:
-
-| Variable | Purpose |
+| Secret | For |
 | --- | --- |
-| `GITHUB_TOKEN`, `BACKEND_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` | GitHub, your backend and Claude Code |
-| `DISCORD_BOT_TOKEN` | the bot that reads the channel, posts and starts threads; it needs the Message Content intent |
-| `BUGSINK_API_TOKEN` | with Bugsink; `BUGSINK_DSN` reports the steward's own errors |
+| `GITHUB_TOKEN`, `BACKEND_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN` | GitHub, your backend, Claude Code |
+| `DISCORD_BOT_TOKEN` | The bot; it needs the Message Content intent |
+| `BUGSINK_API_TOKEN` | Bugsink; `BUGSINK_DSN` reports the steward's own errors |
 
-**Backend.** With `ops:` the steward needs a small backend you host, which holds the signing key. Each call carries `X-API-Key: $BACKEND_API_KEY`:
+With `ops:` you host a small backend that holds the signing key and answers three calls; see the [backend reference](https://docs.datenwissenschaften.com/repo-steward/reference/#backend). RetroSpeedLab's suite implements it in `src/retrospeedlab/backend/maintainer`.
 
-| Call | Purpose |
-| --- | --- |
-| `POST /maintainer/ops-tables/{commit}` | sign the verb table of that commit for every host it names, after checking it; a 4xx refusal is told in the digest |
-| `PUT /maintainer/runs/{name}` | run statistics, only with `record_runs: true` |
-| `GET <hold_url>` answering `{"paused": true}` | an optional switch that holds plan sessions back |
+## Level 2: Start it
 
-RetroSpeedLab's backend implements it in its suite, in `src/retrospeedlab/backend/maintainer`.
+```bash
+git clone https://github.com/datenwissenschaften/repo-steward && cd repo-steward
+docker build --file deploy/Dockerfile --build-arg PRODUCT_PACKAGES="" --tag repo-steward .
+```
 
-**Upgrading from 0.6.** Replace `console:` with `discord:`, drop `interview_minutes`, set `DISCORD_BOT_TOKEN`, make every `approval` verb a repair or remove it, and add the `ops-tables` endpoint to your backend. The console's secrets and its reverse proxy can go.
+Then start the container and write in your channel. [Getting started](https://docs.datenwissenschaften.com/repo-steward/getting-started/) has every step.
 
-## Claude Code plugin
+Unlocked: your first merge while you sleep.
 
-The steward's generic skills (fix-a-bug, ci-triage, focused-tdd, systematic-debugging, ponytail-review, ops, owner-request and more) also work in your own Claude Code sessions:
+## Bonus level: the Claude Code plugin
+
+The generic skills (fix-a-bug, ci-triage, focused-tdd, systematic-debugging, ponytail-review, ops, owner-request and more) also work in your own sessions:
 
 ```text
 /plugin install repo-steward --marketplace datenwissenschaften/repo-steward
@@ -118,6 +124,6 @@ Vendored skills keep their licences: [superpowers](src/repo_steward/skills/LICEN
 uv sync && uv run ruff check && uv run mypy && uv run pytest
 ```
 
-The acceptance scenarios in [`tests/features`](tests/features) describe the configuration, Discord, the digest and the merge gate in plain language.
+Gherkin scenarios in [`tests/features`](tests/features) describe the config, Discord, the digest and the merge gate.
 
-MIT © Dr. Franke Datenwissenschaften OÜ. Built by [Dr. Franke Datenwissenschaften](https://www.datenwissenschaften.com): AI agents and data platforms that run in production.
+MIT © Dr. Franke Datenwissenschaften OÜ. Built by [Dr. Franke Datenwissenschaften](https://www.datenwissenschaften.com): AI agents and data platforms in production.
