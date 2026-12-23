@@ -4,6 +4,8 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-23
+
 ### Added
 
 - `repository.north_star` (or `null`): the product's goal metric. Sessions put changes users see behind a variant measured on it wherever possible and name the test in their report. A config without the key stops the steward; write `north_star: null` to leave it out.
