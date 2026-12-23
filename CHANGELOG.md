@@ -4,6 +4,12 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
+### Changed
+
+- `bugsink.projects`, required: prefixes of the short ids of the steward's own projects. The steward polls, lists and resolves only their issues, and its Bugsink tools (`projects`, `issues`, `stacktrace`, `resolve`, `resolve_fixed`, `create_project`) refuse every other project of the team; a thread of such an issue from before goes without a digest line. A config without it stops the steward.
+
 ## [0.7.2] - 2026-12-23
 
 ### Changed

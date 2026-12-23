@@ -79,6 +79,7 @@ One YAML file, validated once at start. Every key below is required: there are n
 | --- | --- | --- |
 | `url` | URL | The base URL of your Bugsink's API |
 | `team` | string | The Bugsink team that projects a session creates belong to |
+| `projects` | list | Prefixes of issue short ids, such as `RETRO-SPEEDLAB-`, of the projects the steward works on; it polls, lists and resolves only their issues, and its Bugsink tools refuse every other project of the team. At least one |
 | `server_projects` | list | Prefixes of issue short ids, such as `RETRO-SPEEDLAB-OPS-`, whose cause is on a server: their session gets no stack trace and its pull request does not name them, and their alerts are outages, posted in the channel at once, whose threads go when the signal clears |
 
 ### `ops` (or `null`)

@@ -77,7 +77,7 @@ discord:
   owner: "${DISCORD_OWNER_ID}"              # the only user whose messages are requests
   time_zone: Europe/Berlin
   digest_hour: 8                            # the local hour of the daily digest
-bugsink: null                       # or {url, team, server_projects}
+bugsink: null                       # or {url, team, projects, server_projects}
 ops: null                           # or {table: deploy/ops/verbs.toml}
 ```
 

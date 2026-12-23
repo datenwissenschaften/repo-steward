@@ -192,7 +192,9 @@ class IssueBoard:
 
     def close(self, issue: str) -> None:
         shown = self.shown.pop(issue)
-        self.inbox.digest.add(f"{shown.short_id} · {shown.title}", FIXED_NOTE)
+        # another product's issue, shown before bugsink.projects left it out, goes without a word
+        if self.bugsink.owns(shown.short_id):
+            self.inbox.digest.add(f"{shown.short_id} · {shown.title}", FIXED_NOTE)
         self.inbox.forget(shown.thread)
         self.save()
         logger.info(f"Bugsink issue {issue} is resolved, so its thread is deleted")

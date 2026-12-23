@@ -49,10 +49,15 @@ def shortened(trace: str) -> str:
     return trace[:TRACE_HEAD] + TRACE_GAP + trace[-TRACE_TAIL:]
 
 
+def short_prefix(name: str) -> str:
+    return f"{name.upper()}-"
+
+
 class Bugsink:
     def __init__(self, settings: config.Bugsink, token: str) -> None:
         self.api = settings.url
         self.team = settings.team
+        self.prefixes = settings.projects
         self.token = token
         self.fixed: list[str] = []
 
@@ -69,10 +74,38 @@ class Bugsink:
             response.raise_for_status()
         return response.json() if response.content else {}
 
+    def owns(self, short_id: str) -> bool:
+        return short_id.startswith(self.prefixes)
+
+    def ours(self, name: str) -> bool:
+        return self.owns(short_prefix(name))
+
+    def owned(self, name: str) -> None:
+        if not self.ours(name):
+            raise ValueError(f"{name} is not one of this steward's Bugsink projects")
+
+    async def projects(self) -> list[dict[str, Any]]:
+        return [project for project in await self.pages("/projects/", {}) if self.ours(project["slug"])]
+
+    async def owned_project(self, project: int) -> None:
+        every = {found["id"]: found["slug"] for found in await self.pages("/projects/", {})}
+        self.owned(every[project] if project in every else str(project))
+
+    async def owned_issue(self, issue: str) -> None:
+        async with self.client() as bugsink:
+            found = (await bugsink.get(f"/issues/{issue}/")).raise_for_status().json()
+        await self.owned_project(found["project"])
+
     async def comment(self, issue: str, comment: str) -> None:
         await self.send("/issue-comments/", {"issue": issue, "comment": comment})
 
+    async def propose_fix(self, issue: str, fix: str) -> None:
+        await self.owned_issue(issue)
+        await self.comment(issue, f"Fix proposed by the maintainer: {fix}")
+        self.fixed.append(issue)
+
     async def settle(self, issue: str, reason: str) -> None:
+        await self.owned_issue(issue)
         await self.comment(issue, SETTLED + reason)
         await self.send(f"/issues/{issue}/resolve/", {})
 
@@ -80,6 +113,7 @@ class Bugsink:
         return await self.pages("/issue-history/", {"issue": issue, "order": "asc"})
 
     async def stacktrace(self, issue: str) -> str:
+        await self.owned_issue(issue)
         events = await self.pages("/events/", {"issue": issue, "order": "desc"})
         async with self.client() as bugsink:
             response = await bugsink.get(f"/events/{events[0]['id']}/stacktrace/")
@@ -97,25 +131,27 @@ class Bugsink:
 
     async def watched(self) -> list[tuple[dict[str, Any], dict[str, Any]]]:
         found: list[tuple[dict[str, Any], dict[str, Any]]] = []
-        for project in await self.pages("/projects/", {}):
+        for project in await self.projects():
             issues = await self.pages("/issues/", {"project": project["id"]})
             found += [(project, issue) for issue in issues if not issue["is_resolved"] and not issue["is_muted"]]
         return found
 
     async def open_issues(self, project: int) -> list[dict[str, Any]]:
+        await self.owned_project(project)
         found = await self.pages("/issues/", {"project": project, "sort": "last_seen", "order": "desc"})
         return [shown_issue(issue) for issue in found if not issue["is_resolved"] and not issue["is_muted"]]
 
     async def create_project(self, name: str) -> dict[str, str]:
+        self.owned(name)
         created = await self.send("/projects/", {"name": name, "team": self.team, "visibility": VISIBILITY})
         logger.info(f"Bugsink project {name} created")
         return {"name": created["name"], "dsn": created["dsn"]}
 
 
 def bugsink_server(bugsink: Bugsink) -> McpSdkServerConfig:
-    @tool("projects", "List the Bugsink projects, one per component.", {})
+    @tool("projects", "List this steward's Bugsink projects, one per component.", {})
     async def projects(arguments: dict[str, Any]) -> dict[str, Any]:
-        found = await bugsink.pages("/projects/", {})
+        found = await bugsink.projects()
         return answer([{field: project[field] for field in PROJECT_FIELDS} for project in found])
 
     @tool("issues", "List the open issues of one Bugsink project, newest first.", {"project": int})
@@ -132,8 +168,7 @@ def bugsink_server(bugsink: Bugsink) -> McpSdkServerConfig:
         {"issue": str, "fix": str},
     )
     async def resolve_fixed(arguments: dict[str, Any]) -> dict[str, Any]:
-        await bugsink.comment(arguments["issue"], f"Fix proposed by the maintainer: {arguments['fix']}")
-        bugsink.fixed.append(arguments["issue"])
+        await bugsink.propose_fix(arguments["issue"], arguments["fix"])
         return answer("It resolves once the pull request with this fix is merged.")
 
     @tool(

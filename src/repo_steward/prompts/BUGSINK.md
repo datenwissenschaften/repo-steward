@@ -4,7 +4,7 @@
 Bugsink is the single record of every error and alert: one project per component, and server projects for alert
 rules about the servers. Every open issue gets a thread of the steward with its short id, mirrored into the issue's
 comments; an alert of a server project is an outage, which the owner's channel shows at once. Its tools list the projects, the open issues of a project and the stack trace of
-an issue.
+an issue, and they reach only this steward's own projects.
 
 - An issue that this run's change fixes: name it with resolve_fixed and say what fixed it. The pull request names it,
   and it resolves once that pull request is merged, by the next release where the project has releases. It opens
