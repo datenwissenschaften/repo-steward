@@ -13,6 +13,10 @@ SERVERS = PROMPTS / "SERVERS.md"
 # how every text for the owner reads, and when to escalate; sessions and summaries both follow it
 DISCORD = PROMPTS / "DISCORD.md"
 ALERTS = ", the open errors in Bugsink"
+NORTH_STAR = (
+    "The product's goal metric is {metric}. Put changes users see behind a variant measured on it wherever possible,"
+    " and name the test that runs in the report.\n\n"
+)
 OPS_RULE = "; the ops tools are the only way to a server"
 JSON_INDENT = 2
 
@@ -33,6 +37,7 @@ def render(config: Config, repo: Repo, token: str, message: str | None, report: 
     return SESSION.read_text(encoding="utf-8").format(
         repository=repo.repository,
         brief=(repo.path / settings.brief).read_text(encoding="utf-8").strip(),
+        north_star=NORTH_STAR.format(metric=settings.north_star) if settings.north_star is not None else "",
         alerts=ALERTS if config.bugsink is not None else "",
         bugsink=section(BUGSINK, config.bugsink is not None),
         servers=section(SERVERS, config.ops is not None),

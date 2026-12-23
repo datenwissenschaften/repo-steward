@@ -25,6 +25,8 @@ class Repository(Section):
     rules: str
     brief: str
     skills: str | None
+    # the product's goal metric: every change users see is tested on it
+    north_star: str | None
 
     @property
     def short_name(self) -> str:

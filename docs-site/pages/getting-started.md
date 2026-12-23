@@ -53,6 +53,7 @@ repository:
   rules: AGENTS.md
   brief: deploy/maintainer/brief.md
   skills: null
+  north_star: game plays per week
 git: {name: Speedlab maintainer, email: "${STEWARD_GIT_EMAIL}"}
 sessions: {model: opus, summary_model: haiku, minutes: 90, poll_seconds: 30, readable: []}
 quiet: {starts: [], minutes: 0}

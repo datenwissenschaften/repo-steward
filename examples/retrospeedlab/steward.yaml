@@ -8,6 +8,7 @@ repository:
   rules: AGENTS.md
   brief: deploy/maintainer/brief.md
   skills: deploy/maintainer/skills
+  north_star: game plays per week
 git:
   name: Speedlab maintainer
   email: maintainer@retrospeedlab.com

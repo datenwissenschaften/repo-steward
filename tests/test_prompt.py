@@ -90,3 +90,19 @@ def test_the_discord_style_guide_shapes_every_answer_and_every_summary(
     assert guide in rendered(config, tmp_path)
     assert summary.Summaries(ClaudeAgentOptions(), sessions)(issue) == "🔥 The relay is down on main."
     assert guide in asked[0]
+
+
+@pytest.mark.usefixtures("quiet_github")
+def test_the_session_tests_changes_users_see_on_the_products_goal_metric(config: Config, tmp_path: Path) -> None:
+    shown = rendered(config, tmp_path)
+
+    assert "The product's goal metric is game plays per week." in shown
+    assert "behind a variant measured on it wherever possible" in shown
+
+
+@pytest.mark.usefixtures("quiet_github")
+def test_a_product_without_a_goal_metric_never_mentions_one(config: Config, tmp_path: Path) -> None:
+    repository = config.repository.model_copy(update={"north_star": None})
+    shown = rendered(config.model_copy(update={"repository": repository}), tmp_path)
+
+    assert "goal metric" not in shown and "\n\n\n" not in shown.split("## This run")[0]
