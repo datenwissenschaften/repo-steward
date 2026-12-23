@@ -39,7 +39,7 @@ One YAML file, validated once at start. Every key below is required: there are n
 | Key | Type | Meaning |
 | --- | --- | --- |
 | `model` | string | The Claude model of the sessions, for example `opus` |
-| `summary_model` | string | The model that summarises Bugsink issues for their threads, for example `haiku` |
+| `summary_model` | string | The model that summarises Bugsink issues for their threads and words the daily digest, for example `haiku` |
 | `minutes` | integer > 0 | How long one session may take |
 | `poll_seconds` | integer > 0 | How long the steward waits between two rounds of polls |
 | `readable` | list of paths | Folders in the container the sessions may read in addition to the checkout, for example mounted logs; `[]` for none |

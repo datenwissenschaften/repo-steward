@@ -143,7 +143,7 @@ class Runner:
 
 
 def notices(runner: Runner) -> list[str]:
-    return [line for lines in runner.inbox.digest.day.lines.values() for line in lines]
+    return [line for lines in runner.inbox.digest.day.lines.values() for line in lines.values()]
 
 
 def replies(runner: Runner) -> list[str]:
@@ -277,7 +277,7 @@ def test_a_deleted_plan_is_announced_as_finished_once(monkeypatch: pytest.Monkey
     runner.poll()
     runner.poll()
 
-    assert notices(runner) == [FINISHED.format(name="suite")]
+    assert notices(runner) == [FINISHED.format(name="suite").removeprefix("✅ ")]
     assert runner.plans.work.plan is None
 
 

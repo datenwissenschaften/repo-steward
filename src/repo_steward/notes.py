@@ -8,15 +8,12 @@ RETRY_NOTE = "⚠️ {reason}; queued again"
 REGRESSED_NOTE = "♻️ Regressed: Bugsink saw it again after it was resolved"
 PAUSED_NOTE = "⏸️ Paused for the usage limit"
 OWNER_NOTE = "🧑 {reason}"
-FIXED_NOTE = "✅ Fixed {issue}: Bugsink resolved it"
+FIXED_NOTE = "✅ Bugsink resolved it"
 NO_CHANGE = "The last run changed nothing"
 DONE_MARK = "✅"
 # an answer that starts with one of these already says what it is
 ANSWER_MARKS = (DONE_MARK, "🧑", "⚠️")
 OPENED_MARK = "🔀 Opened"
-MERGED_MARK = "🔀 Merged"
-# a step on the way, not a result: the digest leaves it out
-UNDER_WAY = ("🔧", "⏳", OPENED_MARK)
 
 
 def reason_of(summary: str | None) -> str:

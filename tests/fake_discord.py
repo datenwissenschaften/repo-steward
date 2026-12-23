@@ -46,7 +46,10 @@ class FakeDiscord:
         return Inbox(folder, commands, channel, Digest(folder, channel, config.discord))
 
     def said(self, channel: str) -> list[str]:
-        return [body["content"] for posted, body in self.posted if posted == channel]
+        return [body["content"] for posted, body in self.posted if posted == channel and "content" in body]
+
+    def embeds(self, channel: str) -> list[dict[str, Any]]:
+        return [embed for posted, body in self.posted if posted == channel for embed in body.get("embeds", [])]
 
     def respond(self, request: httpx.Request) -> httpx.Response:
         assert request.headers["Authorization"] == "Bot bot-token"

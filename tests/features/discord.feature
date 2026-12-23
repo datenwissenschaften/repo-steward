@@ -35,6 +35,37 @@ Feature: Discord is the owner's only surface
     And it mentions nobody
     And it goes out once that day
 
+  Scenario: A subject is told once, by its newest outcome
+    Given a Bugsink issue's thread heard replayed comments, a session's steps and the session's answer today
+    When the owner's digest hour comes
+    Then the digest tells the issue in one line by its short id and the session's answer
+
+  Scenario: The summary model words the digest
+    Given the steward decided a request today
+    And the summary model words every line shorter
+    When the owner's digest hour comes
+    Then the digest shows the model's words
+
+  Scenario Outline: A wording that loses a fact leaves the digest its plain facts
+    Given the steward merged a pull request, fixed a Bugsink issue and decided a request today
+    And a request waits
+    And the summary model answers <answer>
+    When the owner's digest hour comes
+    Then one digest goes to the channel with Merged, Fixed, Decided and Open
+
+    Examples:
+      | answer                          |
+      | no JSON                         |
+      | without the pull request's link |
+      | with a section less             |
+      | nothing                         |
+      | at its usage limit              |
+
+  Scenario: A long digest goes out in parts, each under its section's name
+    Given the steward decided 120 requests today
+    When the owner's digest hour comes
+    Then the digest goes out in more than one message, every part under its section's name
+
   Scenario: A thread with nothing left goes after the digest
     Given the steward decided a request today
     And a pull request of another request waits for its merge

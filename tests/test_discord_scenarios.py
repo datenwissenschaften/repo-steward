@@ -1,13 +1,18 @@
+import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
+from claude_agent_sdk import ClaudeAgentOptions
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from repo_steward import drift
+from repo_steward import drift, summary
 from repo_steward.backend import Backend
 from repo_steward.bugsink import Bugsink
+from repo_steward.cli import still_open
 from repo_steward.config import Config
 from repo_steward.drift import Drift
 from repo_steward.enablings import Enablings, digest_of
@@ -15,10 +20,12 @@ from repo_steward.escalations import KINDS, escalate_tool
 from repo_steward.followups import Outcome
 from repo_steward.inbox import Inbox
 from repo_steward.issues import IssueBoard
-from repo_steward.notes import FIXED_NOTE, MERGED_NOTE, OPENED_NOTE, WORKING_NOTE
+from repo_steward.limits import UsageLimit
+from repo_steward.notes import FIXED_NOTE, OPENED_NOTE, REGRESSED_NOTE, WORKING_NOTE
 from repo_steward.owner import OwnerMessages
 from repo_steward.sessions import Sessions
 from repo_steward.state import OWNER_REQUEST
+from repo_steward.summary import Summaries
 from tests.fake_discord import CHANNEL, OWNER, STRANGER, FakeDiscord, written
 from tests.test_enablings import AFTER, BEFORE, COMMIT
 from tests.test_ops import FakeSsh, called
@@ -29,13 +36,34 @@ PULL_REQUEST = "https://github.com/datenwissenschaften/retro-speedlab-suite/pull
 OTHER_PULL = "https://github.com/datenwissenschaften/retro-speedlab-suite/pull/42"
 OLD = "1111111111111111111111111111111111111111"
 WIDENED = '{"detail": "the table widens programs"}'
+KOMPASS = "REMOTE-KOMPASS-2 · error · RuntimeError: No response returned.\nOne request got no response."
+NOT_FIXED = "Kompass error not fixed: its code isn't in any repository I can reach."
+MERGED_LINE = f"- [#41]({PULL_REQUEST}) the HUD clock is bigger"
+LOSSY = {
+    "no JSON": "The digest, in short.",
+    "without the pull request's link": json.dumps(
+        {"Merged": ["Clock bigger"], "Fixed": ["Fixed"], "Decided": ["Seed hidden"], "Open": ["Route"]}
+    ),
+    "with a section less": json.dumps({"Merged": [f"[#41]({PULL_REQUEST}) Clock"], "Decided": ["Seed hidden"]}),
+    "nothing": None,
+}
 
 Desk = dict[str, Any]
 
 
 @pytest.fixture
-def desk(tmp_path: Path, config: Config) -> Desk:
-    return {"folder": tmp_path, "config": config, "discord": FakeDiscord()}
+def desk(tmp_path: Path, config: Config, monkeypatch: pytest.MonkeyPatch) -> Desk:
+    found: Desk = {"folder": tmp_path, "config": config, "discord": FakeDiscord(), "answer": None, "asked": []}
+
+    async def model(prompt: str, options: ClaudeAgentOptions, minutes: int) -> str | None:
+        found["asked"].append(prompt)
+        if isinstance(found["answer"], UsageLimit):
+            raise found["answer"]
+        answer: str | None = found["answer"]
+        return answer
+
+    monkeypatch.setattr(summary, "work", model)
+    return found
 
 
 def inbox_of(desk: Desk) -> Inbox:
@@ -138,14 +166,51 @@ def first_start(desk: Desk) -> None:
 
 
 @given("the steward merged a pull request, fixed a Bugsink issue and decided a request today")
-@given("the steward decided a request today")
 def a_day_of_work(desk: Desk) -> None:
     owner = inbox_of(desk)
-    owner.notice(f"{MERGED_NOTE.format(url=PULL_REQUEST)}: The HUD clock is bigger")
-    owner.notice(FIXED_NOTE.format(issue="RETRO-SPEEDLAB-BACKEND-7 · KeyError: 'game'"))
+    owner.digest.merged(PULL_REQUEST, "feat(hud)!: the HUD clock is bigger")
+    owner.digest.add("RETRO-SPEEDLAB-BACKEND-7 · KeyError: 'game'", FIXED_NOTE)
+    a_decision(desk)
+
+
+@given("the steward decided a request today")
+def a_decision(desk: Desk) -> None:
+    owner = inbox_of(desk)
     owner_writes(desk, "Should the stream show the seed?")
     desk["decided"] = owner.state.pending[0].thread
     answered(desk, Outcome((), (), "🧑 The stream keeps the seed hidden.\nViewers asked to keep it a surprise."))
+
+
+@given("a Bugsink issue's thread heard replayed comments, a session's steps and the session's answer today")
+def replayed(desk: Desk) -> None:
+    owner = inbox_of(desk)
+    owner.pick_up("k2", KOMPASS, False)
+    for note in (
+        REGRESSED_NOTE,
+        "Bugsink · the Bugsink API, 2026-12-12T17:13:58Z: Console · Maintainer: ✅ Remote-kompass dropped a request",
+        WORKING_NOTE,
+        "🖥️ mado · containers → ok",
+        f"🧑 {NOT_FIXED}",
+        "Bugsink · the Bugsink API, 2026-12-12T17:15:51Z: Console · Maintainer: 🖥️ main · containers → ok",
+    ):
+        owner.threads.note("k2", note)
+
+
+@given("the summary model words every line shorter")
+def model_words(desk: Desk) -> None:
+    desk["answer"] = json.dumps({"Decided": ["The seed stays hidden."]})
+
+
+@given(parsers.parse("the summary model answers {answer}"))
+def model_answers(desk: Desk, answer: str) -> None:
+    limited = UsageLimit("Claude", datetime(2099, 1, 1, tzinfo=UTC))
+    desk["answer"] = limited if answer == "at its usage limit" else LOSSY[answer]
+
+
+@given(parsers.parse("the steward decided {count:d} requests today"))
+def many_decided(desk: Desk, count: int) -> None:
+    for number in range(count):
+        inbox_of(desk).digest.add(f"Request {number}", f"🧑 Decision {number} " + "x" * 60)
 
 
 @given("a request waits")
@@ -165,22 +230,29 @@ def digest_hour(desk: Desk) -> None:
     inbox = inbox_of(desk)
     inbox.digest.hour = 0
     discord_of(desk).posted.clear()
-    if inbox.digest.poll(lambda: [f"⏳ {request.text}" for request in inbox.state.pending]):
+    sessions = Sessions(inbox, lambda request: None, lambda: False)
+    words = Summaries(ClaudeAgentOptions(), sessions).worded
+    if inbox.digest.poll(lambda: still_open(inbox, sessions, None, ZoneInfo("Africa/Johannesburg")), words):
         inbox.settle()
-    inbox.digest.poll(lambda: [])
+    inbox.digest.poll(lambda: [], words)
+
+
+def fields_of(desk: Desk) -> dict[str, str]:
+    [embed] = discord_of(desk).embeds(CHANNEL)
+    return {field["name"]: field["value"] for field in embed["fields"]}
 
 
 @then("one digest goes to the channel with Merged, Fixed, Decided and Open")
 def one_digest(desk: Desk) -> None:
-    [digest] = discord_of(desk).said(CHANNEL)
-    desk["digest"] = digest
-    assert digest.startswith("📋 **Digest** · ")
-    for section in ("**Merged**", "**Fixed**", "**Decided**", "**Open**"):
-        assert section in digest
-    assert f"- {MERGED_NOTE.format(url=PULL_REQUEST)}: The HUD clock is bigger" in digest
-    assert "- ✅ Fixed RETRO-SPEEDLAB-BACKEND-7" in digest
-    assert "- Should the stream show the seed?: 🧑 The stream keeps the seed hidden." in digest
-    assert "- ⏳ Find a faster route" in digest
+    [embed] = discord_of(desk).embeds(CHANNEL)
+    desk["digest"] = json.dumps(embed, ensure_ascii=False)
+    assert embed["title"].startswith("📋 Digest · ")
+    assert fields_of(desk) == {
+        "Merged": MERGED_LINE,
+        "Fixed": "- RETRO-SPEEDLAB-BACKEND-7 KeyError: Bugsink resolved it",
+        "Decided": "- Should the stream show the seed?: The stream keeps the seed hidden.",
+        "Open": "- ⏳ Find a faster route",
+    }
 
 
 @then("it leaves out the steps on the way")
@@ -191,12 +263,36 @@ def no_steps(desk: Desk) -> None:
 @then("it mentions nobody")
 def silent(desk: Desk) -> None:
     [(_, body)] = discord_of(desk).posted
-    assert body["allowed_mentions"] == {"parse": []} and "<@" not in body["content"]
+    assert body["allowed_mentions"] == {"parse": []} and "<@" not in json.dumps(body)
 
 
 @then("it goes out once that day")
 def once(desk: Desk) -> None:
-    assert len(discord_of(desk).said(CHANNEL)) == 1
+    assert len(discord_of(desk).embeds(CHANNEL)) == 1
+
+
+@then("the digest tells the issue in one line by its short id and the session's answer")
+def one_line(desk: Desk) -> None:
+    assert fields_of(desk)["Decided"] == f"- REMOTE-KOMPASS-2 RuntimeError: {NOT_FIXED}"
+
+
+@then("the digest shows the model's words")
+def model_shown(desk: Desk) -> None:
+    assert fields_of(desk) == {"Decided": "- The seed stays hidden."}
+    assert "Should the stream show the seed?: The stream keeps the seed hidden." in desk["asked"][0]
+
+
+@then("the digest goes out in more than one message, every part under its section's name")
+def in_parts(desk: Desk) -> None:
+    embeds = discord_of(desk).embeds(CHANNEL)
+    fields = [field for embed in embeds for field in embed["fields"]]
+    assert len(embeds) > 1 and {field["name"] for field in fields} == {"Decided"}
+    sizes = [
+        len(embed["title"]) + sum(len(field["name"] + field["value"]) for field in embed["fields"]) for embed in embeds
+    ]
+    assert all(size <= 6000 for size in sizes) and all(len(embed["fields"]) <= 25 for embed in embeds)
+    assert all(len(field["value"]) <= 1024 for field in fields)
+    assert sum(field["value"].count("\n- ") + 1 for field in fields) == 120
 
 
 @then("the decided request's thread goes and the waiting one stays")
@@ -336,13 +432,13 @@ def signed(desk: Desk) -> None:
 
 @then("the digest tells which verbs are being enabled")
 def enabling_told(desk: Desk) -> None:
-    assert inbox_of(desk).digest.day.lines["Decided"] == [
+    assert list(inbox_of(desk).digest.day.lines["Decided"].values()) == [
         "🖥️ Enabling uptime (`/usr/bin/uptime`) on main, home-lab: the backend signed the table of 0123456"
     ]
 
 
 @then("the digest tells that the backend refused the table and why")
 def refusal_told(desk: Desk) -> None:
-    [line] = inbox_of(desk).digest.day.lines["Decided"]
+    [line] = inbox_of(desk).digest.day.lines["Decided"].values()
     assert line.startswith("🖥️ The backend refused to sign the ops table of 0123456") and "widens programs" in line
     assert desk["watch"].digests() == set()

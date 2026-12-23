@@ -136,16 +136,20 @@ def other_open(desk: Desk) -> None:
 
 def shown(desk: Desk) -> list[str]:
     owner_inbox: Inbox = desk["inbox"]
-    return [line for line in owner_inbox.digest.day.lines["Decided"] if line.startswith("🧑")]
+    return [line for line in owner_inbox.digest.day.lines["Decided"].values() if "waits for its author" in line]
 
 
 @then("the digest says once that it conflicts with main")
 def told_conflict(desk: Desk) -> None:
-    assert shown(desk) == [OTHER_WAITS.format(url=OTHER["html_url"], reason="it conflicts with main")]
+    assert shown(desk) == [
+        OTHER_WAITS.format(url=OTHER["html_url"], reason="it conflicts with main").removeprefix("🧑 ")
+    ]
 
 
 @then("the digest says once that its CI failed")
 def told_red(desk: Desk) -> None:
     assert shown(desk) == [
-        OTHER_WAITS.format(url=OTHER["html_url"], reason="its CI failed: CI https://github.com/x/runs/1")
+        OTHER_WAITS.format(url=OTHER["html_url"], reason="its CI failed: CI https://github.com/x/runs/1").removeprefix(
+            "🧑 "
+        )
     ]

@@ -111,6 +111,7 @@ def test_a_green_pull_request_is_squash_merged_its_branch_deleted_and_its_thread
 
     assert (github.merged, github.deleted) == ([7], ["maintainer/2026-11-24T1500"])
     assert MERGED_NOTE.format(url=PULL_REQUEST) in notes(owner_inbox, "101")
+    assert list(owner_inbox.digest.day.lines["Merged"].values()) == [f"[#7]({PULL_REQUEST}) a bigger clock"]
 
 
 def test_a_red_pull_request_goes_back_to_work_once_in_its_thread(
