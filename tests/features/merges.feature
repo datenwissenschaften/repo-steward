@@ -1,6 +1,7 @@
-Feature: CI decides, the owner keeps the keys
-  The steward merges its own pull request once CI passed on its head, no quiet window runs and it touches none of
-  the owner's paths. No review stands between a green pull request and its merge.
+Feature: CI decides, Codex reviews the keys
+  The steward merges its own pull request once CI passed on its head and no quiet window runs. One that touches a
+  reviewed path merges only after Codex approves its diff; an objection goes back to the thread once, and the owner
+  is mentioned only when the objection stays or Codex cannot review.
 
   Background:
     Given the steward opened a pull request for the owner's thread
@@ -31,18 +32,45 @@ Feature: CI decides, the owner keeps the keys
     When the steward checks its pull requests
     Then the pull request is closed and the thread is queued again to start from the current main
 
-  Scenario: The owner's paths wait for the owner's merge
+  Scenario: A green change to a reviewed path merges once Codex approves
     Given CI passed
     And the pull request changes .github/workflows/ci.yml
+    And Codex approves
     When the steward checks its pull requests
+    Then the pull request is merged and its thread is told
+    And the pull request and its thread carry Codex's verdict once
+    And the owner is not mentioned
+
+  Scenario: Codex's objection goes back to the thread
+    Given CI passed
+    And the pull request changes .github/workflows/ci.yml
+    And Codex objects
+    When the steward checks its pull requests
+    Then the pull request is closed and the thread is queued again with Codex's objection
+    And the owner is not mentioned
+
+  Scenario: An objection that stays after the fix mentions the owner once
+    Given CI passed
+    And the pull request changes .github/workflows/ci.yml
+    And Codex objects
+    When the steward checks its pull requests
+    And the thread's next pull request draws an objection too
+    Then the pull request is not merged
+    And the owner is mentioned once with the pull request and the paths
+
+  Scenario: A reviewed path waits for the owner when Codex cannot review
+    Given CI passed
+    And the pull request changes .github/workflows/ci.yml
+    And Codex cannot run
+    When the steward checks its pull requests twice
     Then the pull request is not merged
     And the thread hears once that it needs the owner's merge
     And the owner is mentioned once with the pull request and the paths
 
-  Scenario: Without owner paths a green change to CI merges
+  Scenario: Without a review a green change to CI merges
     Given CI passed
     And the pull request changes .github/workflows/ci.yml
-    And the repository names no owner paths
+    And the repository names no review
     When the steward checks its pull requests
     Then the pull request is merged and its thread is told
 

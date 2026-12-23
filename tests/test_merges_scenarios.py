@@ -6,11 +6,25 @@ import pytest
 from pytest_bdd import given, scenarios, then, when
 
 from repo_steward.inbox import Inbox
-from repo_steward.merges import OTHER_WAITS, OWNER_MERGE_NOTE, Merges
+from repo_steward.merges import OTHER_WAITS, Merges
 from repo_steward.notes import CONFLICT_NOTE, MERGED_NOTE
+from repo_steward.reviews import OWNER_MERGE_NOTE, UNREVIEWED, VERDICT_NOTE
 from tests.fake_discord import OWNER, fake_of
 from tests.test_inbox import PULL_REQUEST, notes
-from tests.test_merges import GREEN, OTHER, PULL, RED, FakeGithub, checked, held, watcher
+from tests.test_merges import (
+    APPROVES,
+    CANNOT,
+    GREEN,
+    HEAD,
+    OBJECTS,
+    OTHER,
+    PULL,
+    RED,
+    FakeGithub,
+    checked,
+    held,
+    watcher,
+)
 
 scenarios("merges.feature", "other_pulls.feature")
 
@@ -19,7 +33,8 @@ Desk = dict[str, Any]
 
 @pytest.fixture
 def desk(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Desk:
-    return {"monkeypatch": monkeypatch, "tmp_path": tmp_path, "quiet": held(datetime.now(UTC) - timedelta(hours=2))}
+    quiet = held(datetime.now(UTC) - timedelta(hours=2))
+    return {"monkeypatch": monkeypatch, "tmp_path": tmp_path, "quiet": quiet, "command": APPROVES}
 
 
 @given("the steward opened a pull request for the owner's thread")
@@ -63,9 +78,24 @@ def owners_path(desk: Desk) -> None:
     desk["github"].files = ["src/app.py", ".github/workflows/ci.yml"]
 
 
-@given("the repository names no owner paths")
-def no_owner_paths(desk: Desk) -> None:
-    desk["owner_paths"] = ()
+@given("the repository names no review")
+def unreviewed(desk: Desk) -> None:
+    desk["command"] = None
+
+
+@given("Codex approves")
+def approves(desk: Desk) -> None:
+    desk["command"] = APPROVES
+
+
+@given("Codex objects")
+def objects(desk: Desk) -> None:
+    desk["command"] = OBJECTS
+
+
+@given("Codex cannot run")
+def cannot(desk: Desk) -> None:
+    desk["command"] = CANNOT
 
 
 @given("a quiet window began ten minutes ago")
@@ -75,9 +105,7 @@ def quiet(desk: Desk) -> None:
 
 @when("the steward checks its pull requests")
 def check(desk: Desk) -> None:
-    owner_inbox, watch = watcher(desk["tmp_path"], desk["quiet"])
-    if "owner_paths" in desk:
-        watch.repository = watch.repository.model_copy(update={"owner_paths": desk["owner_paths"]})
+    owner_inbox, watch = watcher(desk["tmp_path"], desk["quiet"], desk["command"])
     checked(watch)
     desk["inbox"], desk["watch"] = owner_inbox, watch
 
@@ -85,6 +113,15 @@ def check(desk: Desk) -> None:
 @when("the steward checks its pull requests twice")
 def check_twice(desk: Desk) -> None:
     check(desk)
+    checked(desk["watch"])
+
+
+@when("the thread's next pull request draws an objection too")
+def next_objected(desk: Desk) -> None:
+    url = PULL_REQUEST.replace("/pull/7", "/pull/8")
+    desk["github"].pull = {**PULL, "number": 8, "html_url": url, "head": {**HEAD, "sha": "abc124"}}
+    desk["inbox"].threads.note("101", f"Pull request: <{url}>\nDone again.")
+    checked(desk["watch"])
     checked(desk["watch"])
 
 
@@ -110,9 +147,28 @@ def not_merged(desk: Desk) -> None:
 
 @then("the thread hears once that it needs the owner's merge")
 def owner_told(desk: Desk) -> None:
-    checked(desk["watch"])
-    note = OWNER_MERGE_NOTE.format(url=PULL_REQUEST, paths=".github/workflows/ci.yml")
+    note = OWNER_MERGE_NOTE.format(url=PULL_REQUEST, paths=".github/workflows/ci.yml", reason=UNREVIEWED)
     assert notes(desk["inbox"], "101").count(note) == 1
+
+
+@then("the pull request and its thread carry Codex's verdict once")
+def verdict_told(desk: Desk) -> None:
+    note = VERDICT_NOTE.format(url=PULL_REQUEST, paths=".github/workflows/ci.yml", answer="APPROVE\nThe guard holds.")
+    assert desk["github"].comments == [(7, note)] and notes(desk["inbox"], "101").count(note) == 1
+
+
+@then("the pull request is closed and the thread is queued again with Codex's objection")
+def objection_queued(desk: Desk) -> None:
+    owner_inbox: Inbox = desk["inbox"]
+    [request] = owner_inbox.state.pending
+    assert desk["github"].closed == [7] and desk["github"].merged == []
+    assert "The guard is gone." in request.text
+
+
+@then("the owner is not mentioned")
+def owner_not_mentioned(desk: Desk) -> None:
+    owner_inbox: Inbox = desk["inbox"]
+    assert all(body["allowed_mentions"] != {"users": [OWNER]} for _, body in fake_of(owner_inbox.channel).posted)
 
 
 @then("the owner is mentioned once with the pull request and the paths")

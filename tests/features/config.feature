@@ -5,14 +5,14 @@ Feature: One validated configuration
     Given the vault has set the private values
     When the steward loads examples/retrospeedlab/steward.yaml
     Then it maintains datenwissenschaften/retro-speedlab-suite
-    And a pull request that touches deploy/ waits for the owner's merge
+    And a pull request that touches deploy/ops/ merges only after Codex approves
     And it reads the owner and their Discord channel from the environment
 
-  Scenario: A repository without owner paths loads
+  Scenario: A repository without a review loads
     Given the vault has set the private values
-    And the config names no owner paths
+    And the config names no review
     When the steward loads the config
-    Then a pull request that touches deploy/ merges once green
+    Then a pull request that touches deploy/ops/ merges once green
 
   Scenario: A private value the environment lacks stops the steward
     Given the vault has not set DISCORD_OWNER_ID

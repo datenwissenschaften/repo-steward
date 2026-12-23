@@ -22,7 +22,6 @@ class Repository(Section):
     owner: str
     issue_label: str
     branch_prefix: str = Field(pattern=r"^[\w.-]+/$")
-    owner_paths: tuple[str, ...]
     rules: str
     brief: str
     skills: str | None
@@ -100,6 +99,12 @@ class Ops(Section):
     table: str
 
 
+# a green pull request that touches one of the paths merges only once the command, fed the review on stdin, approves
+class Review(Section):
+    paths: tuple[str, ...] = Field(min_length=1)
+    command: tuple[str, ...] = Field(min_length=1)
+
+
 class Config(Section):
     repository: Repository
     git: GitIdentity
@@ -110,6 +115,7 @@ class Config(Section):
     discord: Discord
     bugsink: Bugsink | None
     ops: Ops | None
+    review: Review | None
 
 
 def since_last(start: time, now: datetime) -> timedelta:

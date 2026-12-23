@@ -38,6 +38,7 @@ from repo_steward.merges import Merges
 from repo_steward.ops import host_ops, merged_table
 from repo_steward.owner import OwnerMessages
 from repo_steward.plans import Plans, held_back, never_held
+from repo_steward.reviews import Reviews
 from repo_steward.sessions import Sessions
 from repo_steward.state import Request
 from repo_steward.summary import Summaries
@@ -154,7 +155,8 @@ def inbox(config: ConfigFile) -> None:
     read = partial(plan_texts, settings, token)
     plans = Plans(sessions, settings.repository, settings.quiet, token, read, start, held(settings))
     merged, ops_steps = server_steps(settings, token, digest)
-    merges = Merges(owner_inbox, settings.repository, settings.quiet, token, merged)
+    reviews = None if settings.review is None else Reviews(owner_inbox, settings.review, token)
+    merges = Merges(owner_inbox, settings.repository, settings.quiet, token, merged, reviews)
     owner = OwnerMessages(WORKSPACE, owner_inbox)
 
     def daily() -> None:

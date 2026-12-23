@@ -4,11 +4,12 @@ from typing import Any
 
 import pytest
 
-from repo_steward import merges
+from repo_steward import merges, reviews
 from repo_steward.config import QuietWindows
 from repo_steward.inbox import Inbox
-from repo_steward.merges import OWNER_MERGE_NOTE, Merges
+from repo_steward.merges import Merges
 from repo_steward.notes import MERGED_NOTE, RED_NOTE
+from repo_steward.reviews import OWNER_MERGE_NOTE, UNREVIEWED, Reviews
 from tests.conftest import example
 from tests.test_inbox import PULL_REQUEST, inbox, notes
 
@@ -26,6 +27,10 @@ PULL = {
 }
 RED = {"name": "CI", "conclusion": "failure", "html_url": "https://github.com/x/runs/1"}
 GREEN = {"name": "CI", "conclusion": "success", "html_url": "https://github.com/x/runs/2"}
+DIFF = "diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml\n+      run: pytest\n"
+APPROVES = ("sh", "-c", "grep -q 'run: pytest' && printf 'APPROVE\nThe guard holds.'")
+OBJECTS = ("sh", "-c", "cat > /dev/null; printf 'OBJECT\nThe guard is gone.'")
+CANNOT = ("false",)
 OTHER = {
     "number": 9,
     "html_url": "https://github.com/RetroSpeedLab/retro-speedlab-core/pull/9",
@@ -49,8 +54,13 @@ class FakeGithub:
         monkeypatch.setattr(merges, "merge", self.merge)
         monkeypatch.setattr(merges, "delete_branch", self.delete_branch)
         monkeypatch.setattr(merges, "failure_logs", self.failure_logs)
-        monkeypatch.setattr(merges, "pull_files", self.pull_files)
         monkeypatch.setattr(merges, "close_pull", self.close_pull)
+        monkeypatch.setattr(reviews, "pull_files", self.pull_files)
+        monkeypatch.setattr(reviews, "pull_diff", self.pull_diff)
+        monkeypatch.setattr(reviews, "comment", self.comment)
+        monkeypatch.setattr(reviews, "close_pull", self.close_pull)
+        monkeypatch.setattr(reviews, "delete_branch", self.delete_branch)
+        self.comments: list[tuple[int, str]] = []
         self.closed: list[int] = []
         self.files = ["src/retrospeedlab/games/keytooth/hud.py"]
 
@@ -59,6 +69,12 @@ class FakeGithub:
 
     def pull_files(self, token: str, repository: str, number: int) -> list[str]:
         return self.files
+
+    def pull_diff(self, token: str, repository: str, number: int) -> str:
+        return DIFF
+
+    def comment(self, token: str, repository: str, number: int, body: str) -> None:
+        self.comments.append((number, body))
 
     def failure_logs(self, token: str, repository: str, runs: list[dict[str, Any]]) -> str:
         return f"{repository}: E   java.lang.OutOfMemoryError: Java heap space"
@@ -89,12 +105,16 @@ class Pokes(list[str]):
         self.append("merged")
 
 
-def watcher(tmp_path: Path, quiet: QuietWindows) -> tuple[Inbox, Merges]:
+def watcher(tmp_path: Path, quiet: QuietWindows, command: tuple[str, ...] | None) -> tuple[Inbox, Merges]:
     owner_inbox = inbox(tmp_path)
     owner_inbox.threads.open("101", "Make the HUD clock bigger", False, None)
     owner_inbox.threads.note("101", f"Pull request: <{PULL_REQUEST}>\nDone.")
-    repository = example().repository.model_copy(update={"name": REPOSITORY})
-    return owner_inbox, Merges(owner_inbox, repository, quiet, "token", Pokes())
+    config = example()
+    assert config.review is not None
+    repository = config.repository.model_copy(update={"name": REPOSITORY})
+    reviewed = config.review.model_copy(update={"command": command})
+    review = None if command is None else Reviews(owner_inbox, reviewed, "token")
+    return owner_inbox, Merges(owner_inbox, repository, quiet, "token", Pokes(), review)
 
 
 def checked(watch: Merges) -> None:
@@ -106,7 +126,7 @@ def test_a_green_pull_request_is_squash_merged_its_branch_deleted_and_its_thread
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     github = FakeGithub(monkeypatch, [GREEN])
-    owner_inbox, watch = watcher(tmp_path, held(datetime.now(UTC) - timedelta(hours=2)))
+    owner_inbox, watch = watcher(tmp_path, held(datetime.now(UTC) - timedelta(hours=2)), APPROVES)
     checked(watch)
 
     assert (github.merged, github.deleted) == ([7], ["maintainer/2026-11-24T1500"])
@@ -118,7 +138,7 @@ def test_a_red_pull_request_goes_back_to_work_once_in_its_thread(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     github = FakeGithub(monkeypatch, [RED])
-    owner_inbox, watch = watcher(tmp_path, held(datetime.now(UTC) - timedelta(hours=2)))
+    owner_inbox, watch = watcher(tmp_path, held(datetime.now(UTC) - timedelta(hours=2)), APPROVES)
     checked(watch)
     owner_inbox.state.pending = []
     checked(watch)
@@ -133,7 +153,7 @@ def test_a_red_pull_request_queues_its_thread_with_the_failure_and_its_log(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     FakeGithub(monkeypatch, [RED])
-    owner_inbox, watch = watcher(tmp_path, held(datetime.now(UTC) - timedelta(hours=2)))
+    owner_inbox, watch = watcher(tmp_path, held(datetime.now(UTC) - timedelta(hours=2)), APPROVES)
     checked(watch)
 
     [request] = owner_inbox.state.pending
@@ -145,7 +165,7 @@ def test_a_red_pull_request_queues_its_thread_with_the_failure_and_its_log(
 
 def test_a_quiet_window_holds_the_merge_until_it_ends(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     github = FakeGithub(monkeypatch, [GREEN])
-    _, watch = watcher(tmp_path, held(datetime.now(UTC) - timedelta(minutes=10)))
+    _, watch = watcher(tmp_path, held(datetime.now(UTC) - timedelta(minutes=10)), APPROVES)
     checked(watch)
     assert github.merged == []
     watch.quiet = held(datetime.now(UTC) - timedelta(minutes=50))
@@ -156,7 +176,7 @@ def test_a_quiet_window_holds_the_merge_until_it_ends(monkeypatch: pytest.Monkey
 
 def test_every_merge_has_the_drift_check_look_at_the_ops_table(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     FakeGithub(monkeypatch, [GREEN])
-    _, watch = watcher(tmp_path, held(datetime.now(UTC) - timedelta(hours=2)))
+    _, watch = watcher(tmp_path, held(datetime.now(UTC) - timedelta(hours=2)), APPROVES)
     checked(watch)
 
     assert isinstance(watch.merged, Pokes) and watch.merged == ["merged"]
@@ -166,21 +186,29 @@ def test_every_merge_has_the_drift_check_look_at_the_ops_table(monkeypatch: pyte
     "path",
     [
         ".github/workflows/ci.yml",
-        "deploy/autodeploy/autodeploy.sh",
+        "deploy/ops/verbs.toml",
+        "deploy/maintainer/steward.yaml",
         "src/retrospeedlab/backend/maintainer/router.py",
-        "AGENTS.md",
-        ".agents/skills/kanso/SKILL.md",
-        ".claude/settings.json",
     ],
 )
-def test_a_green_pull_request_touching_the_owners_files_waits_for_the_owner(
+def test_a_green_pull_request_on_a_reviewed_path_waits_for_the_owner_while_codex_cannot_review(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, path: str
 ) -> None:
     github = FakeGithub(monkeypatch, [GREEN])
     github.files = ["src/retrospeedlab/games/keytooth/hud.py", path]
-    owner_inbox, watch = watcher(tmp_path, held(datetime.now(UTC) - timedelta(hours=2)))
+    owner_inbox, watch = watcher(tmp_path, held(datetime.now(UTC) - timedelta(hours=2)), CANNOT)
     checked(watch)
     checked(watch)
 
-    assert github.merged == []
-    assert notes(owner_inbox, "101").count(OWNER_MERGE_NOTE.format(url=PULL_REQUEST, paths=path)) == 1
+    note = OWNER_MERGE_NOTE.format(url=PULL_REQUEST, paths=path, reason=UNREVIEWED)
+    assert github.merged == [] and notes(owner_inbox, "101").count(note) == 1
+
+
+def test_a_green_pull_request_on_no_reviewed_path_merges_without_asking_codex(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    github = FakeGithub(monkeypatch, [GREEN])
+    _, watch = watcher(tmp_path, held(datetime.now(UTC) - timedelta(hours=2)), CANNOT)
+    checked(watch)
+
+    assert github.merged == [7] and github.comments == []
