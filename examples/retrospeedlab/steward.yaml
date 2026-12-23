@@ -46,8 +46,10 @@ discord:
 bugsink:
   url: ${BUGSINK_API_BASE}
   team: ${BUGSINK_TEAM_ID}
+  # the steward works only on RetroSpeedLab: the team's other projects are out of its reach
+  projects:
+    - RETRO-SPEEDLAB-
   server_projects:
     - RETRO-SPEEDLAB-OPS-
-    - DATENWISSENSCHAFTEN-INFRASTRUCTURE-
 ops:
   table: deploy/ops/verbs.toml

@@ -22,10 +22,17 @@ def test_an_issue_that_needs_no_code_change_is_resolved_with_its_reason(monkeypa
     sent: list[tuple[str, str]] = []
 
     def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/projects/"):
+            return httpx.Response(200, json={"results": [{"id": 1, "slug": "retro-speedlab-ops"}], "next": None})
+        if request.method == "GET":
+            return httpx.Response(200, json={"id": "a1b2", "project": 1})
         sent.append((request.url.path, request.content.decode()))
         return httpx.Response(200)
 
-    bugsink = Bugsink(Settings(url="https://bugs.example.com/api/canonical/0", team="team", server_projects=()), "t")
+    settings = Settings(
+        url="https://bugs.example.com/api/canonical/0", team="team", projects=("RETRO-SPEEDLAB-",), server_projects=()
+    )
+    bugsink = Bugsink(settings, "t")
     transport = httpx.MockTransport(respond)
     monkeypatch.setattr(bugsink, "client", lambda: httpx.AsyncClient(base_url=bugsink.api, transport=transport))
 

@@ -91,6 +91,8 @@ class Discord(Section):
 class Bugsink(Section):
     url: str
     team: str
+    # prefixes of the short ids of the steward's own projects; every other project of the team is out of its reach
+    projects: tuple[str, ...] = Field(min_length=1)
     server_projects: tuple[str, ...]
 
 

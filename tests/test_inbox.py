@@ -13,7 +13,7 @@ from repo_steward.config import Bugsink as BugsinkSettings
 from repo_steward.digest import fresh
 from repo_steward.followups import AGAIN, TWICE, Outcome
 from repo_steward.inbox import QUEUED, STATE_FILE, Inbox
-from repo_steward.issues import ISSUES_FILE, Issue, IssueBoard, load_board, plain_summary
+from repo_steward.issues import ISSUES_FILE, Issue, IssueBoard, Shown, load_board, plain_summary
 from repo_steward.limits import CLAUDE, UsageLimit
 from repo_steward.notes import OPENED_NOTE, OWNER_NOTE, PAUSED_NOTE, REGRESSED_NOTE, RETRY_NOTE, WORKING_NOTE
 from repo_steward.sessions import RUN_FAILED, Sessions
@@ -23,7 +23,7 @@ from repo_steward.threads import FOLLOW_UP
 from tests.conftest import example
 from tests.fake_discord import CHANNEL, FakeDiscord, fake_of
 
-SERVER = ("RETRO-SPEEDLAB-OPS-", "DATENWISSENSCHAFTEN-INFRASTRUCTURE-")
+SERVER = ("RETRO-SPEEDLAB-OPS-",)
 PULL_REQUEST = "https://github.com/RetroSpeedLab/retro-speedlab-core/pull/7"
 
 
@@ -224,7 +224,12 @@ def test_a_note_for_a_dismissed_thread_is_dropped(tmp_path: Path) -> None:
 class FakeBugsink(Bugsink):
     def __init__(self, issues: list[dict[str, Any]]) -> None:
         super().__init__(
-            BugsinkSettings(url="https://bugs.example.com/api/canonical/0", team="team", server_projects=SERVER),
+            BugsinkSettings(
+                url="https://bugs.example.com/api/canonical/0",
+                team="team",
+                projects=("RETRO-SPEEDLAB-",),
+                server_projects=SERVER,
+            ),
             "token",
         )
         self.issues = issues
@@ -324,6 +329,18 @@ def test_a_resolved_issue_loses_its_card_and_a_regression_gets_a_new_one(tmp_pat
     bugsink.issues = [BUGSINK_ISSUE]
     issue_board.poll()
     assert card_thread(issue_board, "a1b2") != first
+
+
+def test_an_issue_of_another_products_project_leaves_the_board_without_a_word(tmp_path: Path) -> None:
+    bugsink = FakeBugsink([])
+    owner_inbox, issue_board = board(tmp_path, bugsink)
+    issue_board.shown["x1"] = Shown(
+        "t1", 0, "DATENWISSENSCHAFTEN-INFRASTRUCTURE-2", "Vaultwarden new device", "error", "s"
+    )
+    issue_board.poll()
+
+    assert issue_board.shown == {}
+    assert owner_inbox.digest.day.lines["Fixed"] == {}
 
 
 def test_the_issue_thread_is_mirrored_into_bugsink_comments_once(tmp_path: Path) -> None:
