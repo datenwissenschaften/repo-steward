@@ -4,6 +4,12 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-23
+
+### Changed
+
+- `review` (or `null`), with `paths` and `command`, replaces `repository.owner_paths`: a green pull request that touches one of the paths merges only after the reviewer, for example `codex exec`, approves its diff. The verdict goes on the pull request and in its thread or the digest. An objection to the steward's own pull request closes it and queues its thread again with the objection; when the thread's next pull request draws an objection too, when it is another session's, or when the reviewer cannot run, it waits for the owner's merge and the owner is mentioned once as a security escalation. A config that still has `owner_paths` stops the steward.
+
 ## [0.8.1] - 2026-12-23
 
 ### Fixed

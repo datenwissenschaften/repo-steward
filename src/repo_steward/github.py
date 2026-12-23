@@ -32,6 +32,7 @@ PULLS_KEPT = 256
 FINISHED_KEPT = 4096
 MISSING = (httpx.codes.NOT_FOUND,)
 RAW = "application/vnd.github.raw+json"
+DIFF = "application/vnd.github.diff"
 LOG_STAMP = re.compile(r"^\S+Z ")
 STEP_START = "##[group]Run "
 STEP_ERROR = "##[error]"
@@ -200,6 +201,18 @@ def pull_files(token: str, repository: str, number: int) -> list[str]:
             if len(response.json()) < PAGE_SIZE:
                 break
     return files
+
+
+def pull_diff(token: str, repository: str, number: int) -> str:
+    with client(token) as github:
+        response = github.get(f"/repos/{repository}/pulls/{number}", headers={"Accept": DIFF})
+        response.raise_for_status()
+    return response.text
+
+
+def comment(token: str, repository: str, number: int, body: str) -> None:
+    with client(token) as github:
+        github.post(f"/repos/{repository}/issues/{number}/comments", json={"body": body}).raise_for_status()
 
 
 def close_pull(token: str, repository: str, number: int) -> None:

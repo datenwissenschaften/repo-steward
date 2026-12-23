@@ -5,15 +5,6 @@ repository:
   owner: datenwissenschaften
   issue_label: maintainer
   branch_prefix: maintainer/
-  # a pull request that touches one of these waits for the owner's merge
-  owner_paths:
-    - .github/
-    - deploy/
-    - src/retrospeedlab/backend/maintainer/
-    - .agents/
-    - .claude/
-    - AGENTS.md
-    - CLAUDE.md
   rules: AGENTS.md
   brief: deploy/maintainer/brief.md
   skills: deploy/maintainer/skills
@@ -53,3 +44,11 @@ bugsink:
     - RETRO-SPEEDLAB-OPS-
 ops:
   table: deploy/ops/verbs.toml
+# what signs and guards the steward's server permissions, its own config and CI merge only after Codex approves
+review:
+  paths:
+    - src/retrospeedlab/backend/maintainer/
+    - deploy/maintainer/steward.yaml
+    - deploy/ops/
+    - .github/
+  command: [sudo, --non-interactive, --user=agent, --, env, CODEX_HOME=/workspace/agent/codex, codex, exec, --ephemeral, --sandbox, read-only, --skip-git-repo-check, --color, never, "-"]

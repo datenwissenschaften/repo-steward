@@ -50,7 +50,6 @@ repository:
   owner: datenwissenschaften        # open issues by this login with the label become instructions
   issue_label: maintainer
   branch_prefix: maintainer/
-  owner_paths: []
   rules: AGENTS.md
   brief: deploy/maintainer/brief.md
   skills: null
@@ -66,6 +65,7 @@ discord:
   digest_hour: 8
 bugsink: null
 ops: null
+review: null
 ```
 
 With `ops: null`, `record_runs: false` and no `hold_url`, the steward never calls the backend, and `BACKEND_API_KEY` is not needed.

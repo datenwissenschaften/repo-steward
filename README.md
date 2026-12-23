@@ -63,7 +63,6 @@ repository:
   owner: your-github-login          # its open issues with the label become instructions
   issue_label: maintainer
   branch_prefix: maintainer/
-  owner_paths: []                   # or paths whose pull requests wait for your merge
   rules: AGENTS.md                  # its "## Checks" section lists the commands every commit must pass
   brief: docs/steward-brief.md      # what the product is and what matters most, in your words
   skills: null                      # or a folder of your product's own skills
@@ -79,6 +78,7 @@ discord:
   digest_hour: 8                            # the local hour of the daily digest
 bugsink: null                       # or {url, team, projects, server_projects}
 ops: null                           # or {table: deploy/ops/verbs.toml}
+review: null                        # or {paths, command}: those paths merge only after the command approves
 ```
 
 Secrets come from the environment:

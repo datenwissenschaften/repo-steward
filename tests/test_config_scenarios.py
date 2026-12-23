@@ -43,10 +43,9 @@ def old_key(loaded: Loaded, tmp_path: Path, key: str) -> None:
     changed_example(loaded, tmp_path, example_text() + f"{key}: ['01:35']\n")
 
 
-@given("the config names no owner paths")
-def no_owner_paths(loaded: Loaded, tmp_path: Path) -> None:
-    listed = re.sub(r"  owner_paths:\n(    - .+\n)+", "  owner_paths: []\n", example_text())
-    changed_example(loaded, tmp_path, listed)
+@given("the config names no review")
+def no_review(loaded: Loaded, tmp_path: Path) -> None:
+    changed_example(loaded, tmp_path, re.sub(r"^review:\n(  .+\n)+", "review: null\n", example_text(), flags=re.M))
 
 
 @given("the quiet window starts at 1:35 without quotes")
@@ -86,15 +85,15 @@ def maintains(loaded: Loaded, repository: str) -> None:
     assert config_of(loaded).repository.name == repository
 
 
-@then("a pull request that touches deploy/ waits for the owner's merge")
-def owner_path(loaded: Loaded) -> None:
-    assert "deploy/maintainer/setup.sh".startswith(config_of(loaded).repository.owner_paths)
+@then("a pull request that touches deploy/ops/ merges only after Codex approves")
+def reviewed_path(loaded: Loaded) -> None:
+    review = config_of(loaded).review
+    assert review is not None and "deploy/ops/verbs.toml".startswith(review.paths) and "codex" in review.command
 
 
-@then("a pull request that touches deploy/ merges once green")
-def no_owner_path(loaded: Loaded) -> None:
-    assert config_of(loaded).repository.owner_paths == ()
-    assert not "deploy/maintainer/setup.sh".startswith(config_of(loaded).repository.owner_paths)
+@then("a pull request that touches deploy/ops/ merges once green")
+def no_review_path(loaded: Loaded) -> None:
+    assert config_of(loaded).review is None
 
 
 @then("it reads the owner and their Discord channel from the environment")

@@ -5,7 +5,6 @@ from typing import Any
 from loguru import logger
 
 from repo_steward.config import QuietWindows, Repository
-from repo_steward.escalations import escalated
 from repo_steward.github import (
     CI_FAILED,
     CI_PASSED,
@@ -18,14 +17,13 @@ from repo_steward.github import (
     mergeable,
     open_pulls,
     own,
-    pull_files,
     workflow_runs,
 )
 from repo_steward.inbox import Inbox
 from repo_steward.notes import BUGSINK_CONFIRMS, CONFLICT_NOTE, MERGED_NOTE, RED_NOTE
+from repo_steward.reviews import Reviews
 
 CHECK_EVERY = timedelta(minutes=2)
-OWNER_MERGE_NOTE = "🧑 {url} waits for the owner's merge: it changes {paths}"
 OTHER_WAITS = "🧑 {url} waits for its author: {reason}"
 CONFLICTS = "it conflicts with main"
 RED_REASON = "its CI failed: {runs}"
@@ -64,6 +62,7 @@ class Merges:
         quiet: QuietWindows,
         token: str,
         merged: Callable[[], None],
+        reviews: Reviews | None,
     ) -> None:
         self.inbox = inbox
         self.repository = repository
@@ -72,7 +71,7 @@ class Merges:
         self.token = token
         self.due = datetime.now(UTC)
         self.failed: set[str] = set()
-        self.held: set[str] = set()
+        self.reviews = reviews
         self.told: set[tuple[str, str]] = set()
 
     def poll(self) -> None:
@@ -97,7 +96,9 @@ class Merges:
             else:
                 self.waits(pull, RED_REASON.format(runs=failures(runs)))
             return
-        if state != CI_PASSED or self.quiet.blocks(now) or self.owners(repository, pull, thread):
+        if state != CI_PASSED or self.quiet.blocks(now):
+            return
+        if self.reviews is not None and not self.reviews.passed(repository, pull, mine, thread):
             return
         if merge(self.token, repository, pull) is None:
             logger.warning(f"GitHub refused to merge {pull['html_url']}; the next check reads why")
@@ -110,20 +111,6 @@ class Merges:
             return
         waits = BUGSINK_CONFIRMS if self.inbox.threads.known[thread].alert else ""
         self.inbox.threads.note(thread, MERGED_NOTE.format(url=pull["html_url"]) + waits)
-
-    # shortcut: the held heads are kept in memory, so a restart mentions the owner once more
-    def owners(self, repository: str, pull: dict[str, Any], thread: str | None) -> bool:
-        found = pull_files(self.token, repository, pull["number"])
-        paths = [path for path in found if path.startswith(self.repository.owner_paths)]
-        if not paths:
-            return False
-        if pull["head"]["sha"] not in self.held:
-            note = OWNER_MERGE_NOTE.format(url=pull["html_url"], paths=", ".join(paths))
-            escalated(self.inbox.channel, "security", note)
-            self.held.add(pull["head"]["sha"])
-            if thread is not None:
-                self.inbox.threads.note(thread, note)
-        return True
 
     def conflicted(self, repository: str, pull: dict[str, Any], mine: bool, thread: str | None) -> None:
         if not mine or thread is None:
