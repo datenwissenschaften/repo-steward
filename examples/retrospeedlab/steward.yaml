@@ -7,8 +7,8 @@ repository:
   branch_prefix: maintainer/
   rules: AGENTS.md
   brief: deploy/maintainer/brief.md
+  north_star: human game plays per week on games.retrospeedlab.com
   skills: deploy/maintainer/skills
-  north_star: game plays per week
 git:
   name: Speedlab maintainer
   email: maintainer@retrospeedlab.com
@@ -20,16 +20,16 @@ sessions:
   # the runner's search folders, mounted read-only into the container
   readable:
     - /signals/working
-# no merge and no plan session starts while the nightly lab job runs
+# no nightly job to keep clear of: merges and plan sessions run at any hour
 quiet:
-  starts: ["01:35"]
-  minutes: 45
+  starts: []
+  minutes: 0
 backend:
   url: https://api.retrospeedlab.com
   record_runs: true
 plans:
   hold_url: https://api.retrospeedlab.com/autonomy/switch
-# the owner's Discord channel: requests in, answers in their threads, one digest a day and the escalations out
+# the owner's Discord channel: requests in, answers in their threads, one digest every morning and the escalations out
 discord:
   channel: ${DISCORD_STEWARD_CHANNEL}
   owner: ${DISCORD_OWNER_ID}
@@ -38,18 +38,19 @@ discord:
 bugsink:
   url: ${BUGSINK_API_BASE}
   team: ${BUGSINK_TEAM_ID}
-  # the steward works only on RetroSpeedLab: the team's other projects are out of its reach
+  # only RetroSpeedLab's projects: the owner's other projects in the same Bugsink are out of the steward's reach
   projects:
     - RETRO-SPEEDLAB-
   server_projects:
     - RETRO-SPEEDLAB-OPS-
 ops:
   table: deploy/ops/verbs.toml
-# what signs and guards the steward's server permissions, its own config and CI merge only after Codex approves
+# owner, 2026-12-23: what signs or guards the steward's server permissions, this file and CI merge only after Codex approves
 review:
   paths:
     - src/retrospeedlab/backend/maintainer/
     - deploy/maintainer/steward.yaml
     - deploy/ops/
     - .github/
+  # Codex runs as the agent user with its own sign-in, away from the steward's tokens
   command: [sudo, --non-interactive, --user=agent, --, env, CODEX_HOME=/workspace/agent/codex, codex, exec, --ephemeral, --sandbox, read-only, --skip-git-repo-check, --color, never, "-"]

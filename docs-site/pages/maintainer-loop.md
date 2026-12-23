@@ -13,7 +13,7 @@ flowchart LR
     session --> checks[Checks from the rules file]
     checks --> pull[Pull request]
     pull --> gate{Merge gate, every 2 minutes}
-    gate -- green, no owner path, no quiet window --> merged[Squash merge]
+    gate -- green, approved if reviewed, no quiet window --> merged[Squash merge]
     gate -- red --> retry[Closed, back to the queue with its logs]
 ```
 
@@ -89,7 +89,7 @@ Issues in `bugsink.server_projects` are outages. They post in the channel at onc
 
 With an `ops` section, sessions get the verbs of your [ops-gate](https://github.com/datenwissenschaften/ops-gate) table (`ops.table` on `main`) as tools. They reach servers only through them, over SSH with the config at `/ops/ssh_config`. Every verb runs at once. A table that still has `approval` verbs stops the steward, since no owner approves steps.
 
-Gates run only a table signed by your backend. At start and after every merge, the steward checks which table each gate runs. If one is behind main, it asks the backend to sign main's table (`POST /maintainer/ops-tables/{commit}`) and watches until the gates install it. The backend signs only a commit on `main` whose table keeps its reach, so a session can add verbs over existing programs but never widen its access. The digest reports each signing and any refusal with its reason.
+Gates run only a table signed by your backend. At start and after every merge, the steward checks which table each gate runs. If one is behind main, it asks the backend to sign main's table (`POST /maintainer/ops-tables/{commit}`) and watches until the gates install it. The backend signs only a commit on `main` whose table keeps its reach, so a session can add verbs over existing programs but never widen its access. The digest reports each signing and any refusal with its reason; when the backend answers with a server error, the steward asks again ten minutes later.
 
 ## Escalations
 

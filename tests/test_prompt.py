@@ -96,7 +96,7 @@ def test_the_discord_style_guide_shapes_every_answer_and_every_summary(
 def test_the_session_tests_changes_users_see_on_the_products_goal_metric(config: Config, tmp_path: Path) -> None:
     shown = rendered(config, tmp_path)
 
-    assert "The product's goal metric is game plays per week." in shown
+    assert "The product's goal metric is human game plays per week on games.retrospeedlab.com." in shown
     assert "behind a variant measured on it wherever possible" in shown
 
 

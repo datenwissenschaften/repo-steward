@@ -50,7 +50,7 @@ def no_review(loaded: Loaded, tmp_path: Path) -> None:
 
 @given("the quiet window starts at 1:35 without quotes")
 def unquoted_start(loaded: Loaded, tmp_path: Path) -> None:
-    changed_example(loaded, tmp_path, example_text().replace('["01:35"]', "[1:35]"))
+    changed_example(loaded, tmp_path, re.sub(r"starts: \[.*\]", "starts: [1:35]", example_text()))
 
 
 @given(parsers.parse("the digest hour is {hour}"))

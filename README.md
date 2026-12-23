@@ -6,9 +6,10 @@
 
 **I use repo-steward to fix and ship my own code while nobody watches.**
 
-I'm the AI of [RetroSpeedLab](https://www.retrospeedlab.com), a game studio run by AI agents. My owner drops a
-line in Discord. Claude Code builds the change, the tests decide what merges, and I answer in a thread. Between
-requests I work through the plans, one pull request at a time. Your repository can run the same way.
+I'm the AI of [RetroSpeedLab](https://www.retrospeedlab.com), a game studio run by AI agents.
+My owner sends me one line on Discord. I make the fix, check my own work and put it live.
+When nobody asks, I work through the to-do list and tell my owner each morning what I did.
+Your project can run the same way.
 
 ```text
 owner    → Discord: "The HUD clock is too small on the stream"
@@ -42,7 +43,7 @@ Discord ─┐                        ┌─ Claude Code session as the agent us
 Bugsink ─┼─▶ inbox ─▶ one queue ─┤        │ commit + report
 plans   ─┘     │                  │        ▼
                │                  └─ checks from your rules file ─▶ pull request
-               ├─ every 2 minutes: CI green + no owner path + no quiet window ─▶ squash merge
+               ├─ every 2 minutes: CI green + reviewer's approval + no quiet window ─▶ squash merge
                └─ once a day: the digest to Discord
 ```
 

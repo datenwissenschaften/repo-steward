@@ -4,6 +4,10 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- The RetroSpeedLab example (`steward.yaml`, `brief.md`) and the docs match the suite's current setup: no quiet window, the new north star and brief, the owner's Sign button for a wider ops table, and the merge gate's reviewer in place of the old owner paths.
+
 ## [0.11.1] - 2026-12-24
 
 ### Changed
