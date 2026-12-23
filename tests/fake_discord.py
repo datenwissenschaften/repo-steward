@@ -43,6 +43,7 @@ class FakeDiscord:
         # what the steward deleted, by its path under /channels; a path in gone was deleted by someone else
         self.deleted: list[str] = []
         self.gone: set[str] = set()
+        self.pinned: set[str] = set()
 
     def channel(self, config: Config) -> Channel:
         channel = Channel("bot-token", config.discord, httpx.MockTransport(self.respond))
@@ -76,6 +77,10 @@ class FakeDiscord:
             self.next += 1
             self.posted.append((parts[1], json.loads(request.content)))
             return httpx.Response(200, json={"id": str(self.next)})
+        if request.method == "GET" and len(parts) == 4 and parts[2] == "messages":
+            if "/".join(parts[1:]) in self.gone:
+                return httpx.Response(404, json={"message": "Unknown Message"})
+            return httpx.Response(200, json={"id": parts[3], "pinned": parts[3] in self.pinned})
         if parts == ["channels", CHANNEL]:
             return httpx.Response(200, json={"id": CHANNEL, "guild_id": GUILD})
         if parts[0] == "guilds":

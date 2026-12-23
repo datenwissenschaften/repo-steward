@@ -80,9 +80,9 @@ class Threads:
         for message in kept.mentions:
             self.channel.delete(message)
         # an alert's Discord thread starts on the steward's own message; one the owner wrote in keeps their words
-        if kept.alert and kept.discord is not None and all(note.author != OWNER_LABEL for note in kept.notes):
+        alert = kept.alert and kept.discord is not None and all(note.author != OWNER_LABEL for note in kept.notes)
+        if alert and kept.discord is not None and self.channel.delete(kept.discord):
             self.channel.delete_thread(kept.discord)
-            self.channel.delete(kept.discord)
         del self.known[thread]
         self.save()
         logger.info(f"Thread {thread} is deleted")

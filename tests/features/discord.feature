@@ -3,7 +3,7 @@ Feature: Discord is the owner's only surface
   else the steward did reaches them in one daily digest; only an outage it works on goes out at once, and only an
   escalation mentions the owner. The steward deletes its own messages once they are done: an outage and its thread
   once Bugsink resolves it, an escalation with its thread, the last digest when the next one posts, and an answer to a
-  command once it is a day old. It never deletes what the owner wrote.
+  command once it is a day old. It never deletes what the owner wrote, nor a message someone pinned.
 
   Background:
     Given the steward reads the owner's channel
@@ -114,6 +114,12 @@ Feature: Discord is the owner's only surface
   Scenario: An outage the owner wrote in keeps its thread
     Given a server alert opened in Bugsink
     And the owner wrote "Is the disk full again?" in the outage's thread
+    When Bugsink resolves it
+    Then nothing is deleted
+
+  Scenario: A pinned outage stays with its thread
+    Given a server alert opened in Bugsink
+    And the owner pinned the outage
     When Bugsink resolves it
     Then nothing is deleted
 
