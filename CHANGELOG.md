@@ -4,6 +4,12 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-23
+
+### Security
+
+- A traceback in the steward's log no longer shows the local values of its frames, which could hold a token, and only the steward's user reads its log folder; before, a session could read a token an old traceback had logged.
+
 ## [0.9.0] - 2026-12-23
 
 ### Changed
