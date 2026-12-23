@@ -6,7 +6,7 @@ users and that the repository keeps getting faster, simpler and cleaner.
 
 {brief}
 
-## This run
+{north_star}## This run
 
 1. Measure first whether the product works, with the signals the brief names, and what changed since your last
    report.

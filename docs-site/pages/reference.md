@@ -25,6 +25,7 @@ One YAML file, validated once at start. Every key below is required: there are n
 | `rules` | path | The rules file on `main`, usually `AGENTS.md`. Its `## Checks` section lists every command in backticks that a commit must pass |
 | `brief` | path | The product brief in the repository: what the product is, its signals, and what matters most |
 | `skills` | path or `null` | A folder in the repository with your product's own skills, installed next to the shipped ones |
+| `north_star` | string or `null` | The product's goal metric, for example `game plays per week`. Sessions put changes users see behind a variant measured on it wherever possible and name the test in their report |
 
 ### `git`
 

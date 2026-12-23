@@ -66,6 +66,7 @@ repository:
   rules: AGENTS.md                  # its "## Checks" section lists the commands every commit must pass
   brief: docs/steward-brief.md      # what the product is and what matters most, in your words
   skills: null                      # or a folder of your product's own skills
+  north_star: null                  # or the goal metric every change users see is tested on
 git: {name: Your steward, email: steward@your-domain.example}
 sessions: {model: opus, summary_model: haiku, minutes: 90, poll_seconds: 30, readable: []}
 quiet: {starts: ["01:35"], minutes: 45}
