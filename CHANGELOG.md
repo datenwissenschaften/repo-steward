@@ -4,6 +4,13 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-24
+
+### Fixed
+
+- The plugin manifest carries the package version.
+- The README and the docs match the code: guarded paths merge once the reviewer approves, the backend's 503 on a reach change, and the RetroSpeedLab example config and brief.
+
 ### Changed
 
 - The RetroSpeedLab example (`steward.yaml`, `brief.md`) and the docs match the suite's current setup: no quiet window, the new north star and brief, the owner's Sign button for a wider ops table, and the merge gate's reviewer in place of the old owner paths.
