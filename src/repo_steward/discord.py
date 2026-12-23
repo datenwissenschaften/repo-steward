@@ -41,6 +41,9 @@ class Channel:
     def post(self, text: str) -> str:
         return self.send(self.id, {"content": fitted(text), "allowed_mentions": SILENT})
 
+    def show(self, embed: dict[str, Any]) -> None:
+        self.send(self.id, {"embeds": [embed], "allowed_mentions": SILENT})
+
     def say(self, thread: str, text: str) -> None:
         self.send(thread, {"content": fitted(text), "allowed_mentions": SILENT})
 

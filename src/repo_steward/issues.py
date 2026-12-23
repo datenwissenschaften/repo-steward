@@ -192,7 +192,7 @@ class IssueBoard:
 
     def close(self, issue: str) -> None:
         shown = self.shown.pop(issue)
-        self.inbox.notice(FIXED_NOTE.format(issue=f"{shown.short_id} · {shown.title}"))
+        self.inbox.digest.add(f"{shown.short_id} · {shown.title}", FIXED_NOTE)
         self.inbox.forget(shown.thread)
         self.save()
         logger.info(f"Bugsink issue {issue} is resolved, so its thread is deleted")

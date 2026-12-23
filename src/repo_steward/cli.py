@@ -14,7 +14,7 @@ from loguru import logger
 from repo_steward.agent import answer_options
 from repo_steward.backend import Backend
 from repo_steward.config import Config, load_config
-from repo_steward.digest import Digest
+from repo_steward.digest import LONGEST_SUBJECT, Digest, brief, clipped
 from repo_steward.discord import Channel
 from repo_steward.drift import Drift
 from repo_steward.enablings import Enablings
@@ -81,11 +81,11 @@ def summaries(config: Config, sessions: Sessions) -> Summaries:
     return Summaries(answer_options(config.sessions.summary_model, WORKSPACE / AGENT_DIR / REPOS_DIR), sessions)
 
 
-def board(config: Config, inbox: Inbox, sessions: Sessions) -> IssueBoard | None:
+def board(config: Config, inbox: Inbox, written: Summaries) -> IssueBoard | None:
     bugsink = bugsink_of(config)
     if bugsink is None or config.bugsink is None:
         return None
-    return IssueBoard(bugsink, inbox, summaries(config, sessions), WORKSPACE, config.bugsink.server_projects)
+    return IssueBoard(bugsink, inbox, written, WORKSPACE, config.bugsink.server_projects)
 
 
 # a line from another thread, such as a session's ops step, reaches its thread through the loop
@@ -113,11 +113,13 @@ def server_steps(
 def still_open(inbox: Inbox, sessions: Sessions, issues: IssueBoard | None, zone: ZoneInfo) -> list[str]:
     known, work = inbox.threads.known, inbox.state.plans
     waiting = dict.fromkeys(request.thread for request in inbox.state.pending)
-    lines = [f"⏳ {title(known[thread].text)}" for thread in waiting]
-    lines += [f"🚨 {title(kept.text)}" for thread, kept in known.items() if kept.alert and thread not in waiting]
+    lines = [f"⏳ {brief(title(known[thread].text))}" for thread in waiting]
+    alerts = [brief(title(kept.text)) for thread, kept in known.items() if kept.alert and thread not in waiting]
+    lines += [f"🚨 Bugsink: {', '.join(alerts)}"] if alerts else []
     if work.plan is not None and work.step is not None:
-        lines.append(f"📋 {work.plan}: {work.step.splitlines()[0]}")
-    lines += [f"⏸️ {stop.name} is paused: a step failed twice" for stop in work.stopped]
+        lines.append(f"📋 {work.plan}: {clipped(work.step.splitlines()[0], LONGEST_SUBJECT)}")
+    stopped = [stop.name for stop in work.stopped]
+    lines += [f"⏸️ Paused after a step failed twice: {', '.join(stopped)}"] if stopped else []
     lines += ["⏸️ Plans are paused"] if work.paused else []
     if sessions.paused_until > datetime.now(UTC):
         lines.append(f"⏸️ Sessions wait for the usage limit until {sessions.paused_until.astimezone(zone):%H:%M}")
@@ -146,7 +148,8 @@ def inbox(config: ConfigFile) -> None:
         return maintain(settings, request.text, told(loop, owner_inbox, request.thread), issue)
 
     sessions = Sessions(owner_inbox, handle, lambda: plans.busy())
-    issues = board(settings, owner_inbox, sessions)
+    written = summaries(settings, sessions)
+    issues = board(settings, owner_inbox, written)
     start = partial(maintain, settings, say=logger.info, issue=None)
     read = partial(plan_texts, settings, token)
     plans = Plans(sessions, settings.repository, settings.quiet, token, read, start, held(settings))
@@ -155,7 +158,7 @@ def inbox(config: ConfigFile) -> None:
     owner = OwnerMessages(WORKSPACE, owner_inbox)
 
     def daily() -> None:
-        if digest.poll(partial(still_open, owner_inbox, sessions, issues, settings.discord.time_zone)):
+        if digest.poll(partial(still_open, owner_inbox, sessions, issues, settings.discord.time_zone), written.worded):
             owner_inbox.settle()
 
     alerts = () if issues is None else (issues.poll,)

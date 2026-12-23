@@ -10,6 +10,7 @@ from repo_steward import issues as issues_module
 from repo_steward import summary
 from repo_steward.bugsink import Bugsink
 from repo_steward.config import Bugsink as BugsinkSettings
+from repo_steward.digest import fresh
 from repo_steward.followups import AGAIN, TWICE, Outcome
 from repo_steward.inbox import QUEUED, STATE_FILE, Inbox
 from repo_steward.issues import ISSUES_FILE, Issue, IssueBoard, load_board, plain_summary
@@ -317,8 +318,8 @@ def test_a_resolved_issue_loses_its_card_and_a_regression_gets_a_new_one(tmp_pat
     assert owner_inbox.state.pending == []
     assert owner_inbox.threads.known == {}
     assert load_board(tmp_path / ISSUES_FILE).shown == {}
-    assert owner_inbox.digest.day.lines["Fixed"] == [
-        "✅ Fixed RETRO-SPEEDLAB-OPS-3 · Disk almost full: The root disk of main is 91% full: Bugsink resolved it"
+    assert list(owner_inbox.digest.day.lines["Fixed"].values()) == [
+        "RETRO-SPEEDLAB-OPS-3 Disk almost full: Bugsink resolved it"
     ]
     bugsink.issues = [BUGSINK_ISSUE]
     issue_board.poll()
@@ -434,3 +435,10 @@ def test_a_summary_killed_by_the_session_cleanup_gives_a_plain_summary(
     )
 
     assert Summaries(ClaudeAgentOptions(), runner(inbox(tmp_path), None))(issue) == plain_summary(issue)
+
+
+def test_a_digest_file_of_0_7_1_keeps_the_day_it_posted_and_drops_its_lines(tmp_path: Path) -> None:
+    old = {"posted": "2026-12-23", "lines": {"Merged": ["🔀 Merged x: y"], "Fixed": [], "Decided": []}}
+    (tmp_path / "digest.json").write_text(json.dumps(old), encoding="utf-8")
+
+    assert inbox(tmp_path).digest.day == fresh("2026-12-23")

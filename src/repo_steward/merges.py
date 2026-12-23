@@ -104,8 +104,8 @@ class Merges:
         delete_branch(self.token, repository, pull["head"]["ref"])
         logger.success(f"{pull['html_url']} merged after its CI passed")
         self.merged()
+        self.inbox.digest.merged(pull["html_url"], pull["title"])
         if thread is None:
-            self.inbox.notice(f"{MERGED_NOTE.format(url=pull['html_url'])}: {pull['title']}")
             return
         waits = BUGSINK_CONFIRMS if self.inbox.threads.known[thread].alert else ""
         self.inbox.threads.note(thread, MERGED_NOTE.format(url=pull["html_url"]) + waits)

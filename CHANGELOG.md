@@ -4,6 +4,15 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-23
+
+### Changed
+
+- The digest is one Discord embed with a field per section instead of a wall of text, and the `sessions.summary_model` words its facts shorter. A wording that drops a line, a section or a link, or no answer at all, leaves the facts as they are.
+- Each request and Bugsink issue is one line in the digest, with its newest outcome and its short id instead of its full title; tool steps and comments relayed from Bugsink are left out. A merged pull request is a link by its number with its title, without the commit type. Open alerts share one line, and so do the plans paused after a failed step.
+- A digest too long for one embed goes on in the next, every field under its section's name.
+- A digest file of 0.7.1 keeps the day it last posted, so the digest is not posted twice that day; its lines are dropped.
+
 ## [0.7.1] - 2026-12-22
 
 ### Added
@@ -166,7 +175,8 @@ Replace `console:` with `discord: {channel, owner, time_zone, digest_hour}`, dro
 - RetroSpeedLab's configuration and product brief as the worked example.
 - CI with ruff, mypy, pytest and gitleaks, and PyPI trusted publishing on GitHub releases.
 
-[Unreleased]: https://github.com/datenwissenschaften/repo-steward/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/datenwissenschaften/repo-steward/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/datenwissenschaften/repo-steward/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/datenwissenschaften/repo-steward/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/datenwissenschaften/repo-steward/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/datenwissenschaften/repo-steward/compare/v0.6.0...v0.6.1
