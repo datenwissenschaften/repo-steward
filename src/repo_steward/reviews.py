@@ -1,12 +1,15 @@
+import json
 import subprocess
+from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any
 
 from loguru import logger
 
 from repo_steward.config import Review
-from repo_steward.escalations import escalated
 from repo_steward.github import close_pull, comment, delete_branch, pull_diff, pull_files
 from repo_steward.inbox import Inbox
+from repo_steward.state import loaded, saved
 
 APPROVE = "APPROVE"
 OBJECT = "OBJECT"
@@ -19,6 +22,11 @@ permission. Answer APPROVE or OBJECT on the first line, then why in a few lines.
 VERDICT_NOTE = "🔍 Codex reviewed {url}, which changes {paths}:\n\n{answer}"
 UNREVIEWED = "Codex could not review it"
 OWNER_MERGE_NOTE = "🧑 {url} waits for the owner's merge: it changes {paths}, and {reason}"
+HELD_FILE = "held.json"
+# a headline, a few short lines, the one step; the angle brackets keep Discord from unfurling the link
+HELD_MENTION = "🔐 [#{number}](<{url}>) waits for your merge\n{title}\nIt changes {paths}, and {reason}.\n👉 {step}"
+HELD_STEP = "Merge or close it on GitHub."
+SAYS_WHY = "Codex objects: its comment on the pull request says why"
 OBJECTED = "Codex objects: {answer}"
 FIX_AGAIN = """
 
@@ -45,14 +53,26 @@ def asked(command: tuple[str, ...], question: str) -> str | None:
     return answer if verdict(answer) in (APPROVE, OBJECT) else None
 
 
-# shortcut: verdicts, held heads and objected threads are kept in memory, so a restart reviews a head once more
+# a held head and the owner's mention of it, which goes once the pull request merges, closes or moves on
+@dataclass(slots=True, frozen=True)
+class Held:
+    head: str
+    mention: str
+
+
+def held_of(document: dict[str, Any]) -> dict[str, Held]:
+    return {url: Held(**kept) for url, kept in document.items()}
+
+
+# shortcut: verdicts and objected threads are kept in memory, so a restart reviews an unheld head once more
 class Reviews:
-    def __init__(self, inbox: Inbox, review: Review, token: str) -> None:
+    def __init__(self, inbox: Inbox, review: Review, token: str, folder: Path) -> None:
         self.inbox = inbox
         self.review = review
         self.token = token
         self.answers: dict[str, str | None] = {}
-        self.held: set[str] = set()
+        self.path = folder / HELD_FILE
+        self.held: dict[str, Held] = loaded(self.path, held_of, {})
         self.objected: set[str] = set()
 
     def passed(self, repository: str, pull: dict[str, Any], mine: bool, thread: str | None) -> bool:
@@ -61,7 +81,7 @@ class Reviews:
         if not paths:
             return True
         sha = pull["head"]["sha"]
-        if sha in self.held:
+        if pull["html_url"] in self.held and self.held[pull["html_url"]].head == sha:
             return False
         if sha not in self.answers:
             self.answers[sha] = self.asked(repository, pull, thread, paths)
@@ -73,10 +93,29 @@ class Reviews:
             return False
         reason = UNREVIEWED if answer is None else OBJECTED.format(answer=answer)
         note = OWNER_MERGE_NOTE.format(url=pull["html_url"], paths=paths, reason=reason)
-        escalated(self.inbox.channel, "security", note)
-        self.held.add(sha)
+        self.hold(pull, paths, UNREVIEWED if answer is None else SAYS_WHY)
         self.told(thread, note)
         return False
+
+    def hold(self, pull: dict[str, Any], paths: str, reason: str) -> None:
+        url, title = pull["html_url"], pull["title"]
+        text = HELD_MENTION.format(
+            number=pull["number"], url=url, title=title, paths=paths, reason=reason, step=HELD_STEP
+        )
+        logger.warning(f"{url} waits for the owner's merge: it changes {paths}, and {reason}")
+        self.held[url] = Held(pull["head"]["sha"], self.inbox.channel.mention(text))
+        self.save()
+
+    # the open pull requests by their heads: a mention of one that merged, closed or moved on goes
+    def prune(self, heads: dict[str, str]) -> None:
+        for url, held in list(self.held.items()):
+            if heads.get(url) != held.head:
+                self.inbox.channel.delete(held.mention)
+                del self.held[url]
+                self.save()
+
+    def save(self) -> None:
+        saved(self.path, json.dumps({url: asdict(held) for url, held in self.held.items()}))
 
     def asked(self, repository: str, pull: dict[str, Any], thread: str | None, paths: str) -> str | None:
         diff = pull_diff(self.token, repository, pull["number"])

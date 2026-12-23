@@ -190,12 +190,14 @@ class IssueBoard:
             self.inbox.threads.note(thread, REGRESSED_NOTE)
         logger.info(f"Bugsink issue {issue.short_id} has a thread")
 
+    # the issue stays shown until its thread is gone, so a failed delete on Discord closes it again
     def close(self, issue: str) -> None:
-        shown = self.shown.pop(issue)
+        shown = self.shown[issue]
         # another product's issue, shown before bugsink.projects left it out, goes without a word
         if self.bugsink.owns(shown.short_id):
             self.inbox.digest.add(f"{shown.short_id} · {shown.title}", FIXED_NOTE)
         self.inbox.forget(shown.thread)
+        del self.shown[issue]
         self.save()
         logger.info(f"Bugsink issue {issue} is resolved, so its thread is deleted")
 

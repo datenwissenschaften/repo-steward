@@ -1,7 +1,9 @@
 Feature: Discord is the owner's only surface
   The owner writes requests in their Discord channel and reads the answer in a thread of their message. Everything
   else the steward did reaches them in one daily digest; only an outage it works on goes out at once, and only an
-  escalation mentions the owner.
+  escalation mentions the owner. The steward deletes its own messages once they are done: an outage and its thread
+  once Bugsink resolves it, an escalation with its thread, the last digest when the next one posts, and an answer to a
+  command once it is a day old. It never deletes what the owner wrote.
 
   Background:
     Given the steward reads the owner's channel
@@ -99,3 +101,42 @@ Feature: Discord is the owner's only surface
     And the backend refuses the table because it widens the reach
     When a pull request merges
     Then the digest tells that the backend refused the table and why
+
+  Scenario: An escalation reads as a headline and the one step
+    When a session escalates "money_or_account"
+    Then the mention is the kind and what happened, then the owner's one step
+
+  Scenario: A resolved outage takes its message and its thread along
+    Given a server alert opened in Bugsink
+    When Bugsink resolves it
+    Then the outage's message and its thread are deleted
+
+  Scenario: An outage the owner wrote in keeps its thread
+    Given a server alert opened in Bugsink
+    And the owner wrote "Is the disk full again?" in the outage's thread
+    When Bugsink resolves it
+    Then nothing is deleted
+
+  Scenario: A message someone else already deleted is no error
+    Given a server alert opened in Bugsink
+    And someone else deleted the outage's message and its thread
+    When Bugsink resolves it
+    Then the alert's thread is gone
+
+  Scenario: An escalation goes with its thread
+    Given the owner wrote "Renew the domain" in the channel
+    And its session escalated "money_or_account"
+    And the session answers "🧑 The renewal needs the owner's card."
+    When the owner's digest hour comes
+    Then the escalation is deleted
+
+  Scenario: Each digest replaces the one before
+    Given the steward decided a request today
+    And yesterday's digest is in the channel
+    When the owner's digest hour comes
+    Then yesterday's digest is deleted and the new one is kept
+
+  Scenario: An answer to a command goes once it is a day old
+    Given the steward answered a command two days ago and another one just now
+    When the owner's digest hour comes
+    Then the old answer is deleted and the new one stays

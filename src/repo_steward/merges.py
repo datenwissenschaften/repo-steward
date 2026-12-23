@@ -80,7 +80,10 @@ class Merges:
             return
         self.due = now + CHECK_EVERY
         threads = pull_threads(self.inbox)
-        for pull in open_pulls(self.token, self.repository.name):
+        pulls = open_pulls(self.token, self.repository.name)
+        if self.reviews is not None:
+            self.reviews.prune({pull["html_url"]: pull["head"]["sha"] for pull in pulls})
+        for pull in pulls:
             mine = own(pull, self.repository.branch_prefix)
             self.check(self.repository.name, pull, mine, threads.get(pull["html_url"]) if mine else None, now)
 

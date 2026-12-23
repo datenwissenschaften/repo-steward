@@ -1,7 +1,8 @@
 Feature: CI decides, Codex reviews the keys
   The steward merges its own pull request once CI passed on its head and no quiet window runs. One that touches a
   reviewed path merges only after Codex approves its diff; an objection goes back to the thread once, and the owner
-  is mentioned only when the objection stays or Codex cannot review.
+  is mentioned only when the objection stays or Codex cannot review. That mention goes once the pull request merges,
+  closes or gets a new head.
 
   Background:
     Given the steward opened a pull request for the owner's thread
@@ -79,3 +80,26 @@ Feature: CI decides, Codex reviews the keys
     And a quiet window began ten minutes ago
     When the steward checks its pull requests
     Then the pull request is not merged
+
+  Scenario Outline: The owner's mention goes once the held pull request <moves>
+    Given CI passed
+    And the pull request changes .github/workflows/ci.yml
+    And Codex cannot run
+    And the steward checked its pull requests
+    When the pull request <moves>
+    And the steward checks its pull requests again
+    Then the owner's mention of the held head is deleted
+
+    Examples:
+      | moves             |
+      | is merged by hand |
+      | gets a new head   |
+
+  Scenario: A restart keeps the held head, so the owner is not mentioned again
+    Given CI passed
+    And the pull request changes .github/workflows/ci.yml
+    And Codex cannot run
+    And the steward checked its pull requests
+    When the steward restarts and checks its pull requests
+    Then the pull request is not merged
+    And the owner is not mentioned

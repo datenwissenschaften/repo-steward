@@ -25,7 +25,7 @@ from repo_steward.environment import (
 )
 from repo_steward.escalations import ALLOWED_TOOLS as ESCALATION_TOOLS
 from repo_steward.escalations import SERVER_NAME as ESCALATION_SERVER
-from repo_steward.escalations import escalation_server
+from repo_steward.escalations import Mentioned, escalation_server
 from repo_steward.followups import Outcome
 from repo_steward.github import open_pull_request
 from repo_steward.ops import SERVER_NAME as OPS_SERVER
@@ -84,7 +84,8 @@ class Proposed:
         self.pull_requests.append(url)
 
 
-# how a session's ops steps reach the owner: the thread of its request, or only the log
+# how a session's ops steps reach the owner: the thread of its request, or only the log; its mentions are kept with
+# that thread, or only logged
 Say = Callable[[str], object]
 
 
@@ -141,9 +142,11 @@ def propose(repo: Repo, token: str, branch: str, report: Path, fixes: str, envir
     return found
 
 
-def servers(config: Config, bugsink: Bugsink | None, ops: Ops | None) -> dict[str, McpServerConfig]:
+def servers(
+    config: Config, bugsink: Bugsink | None, ops: Ops | None, mentioned: Mentioned
+) -> dict[str, McpServerConfig]:
     channel = Channel(secret(DISCORD_TOKEN), config.discord, httpx.HTTPTransport())
-    found: dict[str, McpServerConfig] = {ESCALATION_SERVER: escalation_server(channel)}
+    found: dict[str, McpServerConfig] = {ESCALATION_SERVER: escalation_server(channel, mentioned)}
     if bugsink is not None:
         found[SERVER_NAME] = bugsink_server(bugsink)
     if ops is not None:
@@ -152,8 +155,14 @@ def servers(config: Config, bugsink: Bugsink | None, ops: Ops | None) -> dict[st
 
 
 def claude_session(
-    config: Config, token: str, request: str, paths: tuple[Path, Path], bugsink: Bugsink | None, say: Say
+    config: Config,
+    token: str,
+    request: str,
+    paths: tuple[Path, Path],
+    bugsink: Bugsink | None,
+    told: tuple[Say, Mentioned],
 ) -> str | None:
+    say, mentioned = told
     cwd, report = paths
     readable = (*config.sessions.readable, report.parent)
     ops = None
@@ -161,7 +170,7 @@ def claude_session(
         ops = host_ops(merged_table(token, config.repository.name, config.ops.table), say)
     tools = [*ESCALATION_TOOLS, *(ALLOWED_TOOLS if bugsink is not None else [])]
     tools += [] if ops is None else tool_names(ops.table)
-    agent_options = options(config, cwd, readable, servers(config, bugsink, ops), tools)
+    agent_options = options(config, cwd, readable, servers(config, bugsink, ops, mentioned), tools)
     return asyncio.run(work(request, agent_options, config.sessions.minutes))
 
 
@@ -175,7 +184,7 @@ def bugsink_of(config: Config) -> Bugsink | None:
     return None if config.bugsink is None else Bugsink(config.bugsink, secret(BUGSINK_TOKEN))
 
 
-def session(config: Config, stamp: str, message: str | None, say: Say, issue: str | None) -> Outcome:
+def session(config: Config, stamp: str, message: str | None, told: tuple[Say, Mentioned], issue: str | None) -> Outcome:
     token = secret(GITHUB_TOKEN)
     bugsink = bugsink_of(config)
     branch = f"{config.repository.branch_prefix}{stamp}"
@@ -188,7 +197,7 @@ def session(config: Config, stamp: str, message: str | None, say: Say, issue: st
     request = render(config, repo, token, message, report)
     if issue is not None and bugsink is not None:
         request += took_on(bugsink, issue)
-    summary = claude_session(config, token, request, (cwd, report), bugsink, say)
+    summary = claude_session(config, token, request, (cwd, report), bugsink, told)
     agent_run(ROOT, *STOP_LEFTOVERS)
     fixed = [] if bugsink is None else list(dict.fromkeys(bugsink.fixed))
     fixes = "".join(f"\n\nBugsink: {issue}" for issue in fixed)
@@ -198,7 +207,7 @@ def session(config: Config, stamp: str, message: str | None, say: Say, issue: st
     return Outcome(tuple(found.pull_requests), tuple(found.dropped), summary)
 
 
-def maintain(config: Config, message: str | None, say: Say, issue: str | None) -> Outcome | None:
+def maintain(config: Config, message: str | None, told: tuple[Say, Mentioned], issue: str | None) -> Outcome | None:
     for directory in (MIRRORS_DIR, LOGS_DIR):
         (WORKSPACE / directory).mkdir(parents=True, exist_ok=True)
     with (WORKSPACE / LOCK_FILE).open("w") as lock:
@@ -209,4 +218,4 @@ def maintain(config: Config, message: str | None, say: Say, issue: str | None) -
             return None
         stamp = datetime.now(UTC).strftime(STAMP)
         setup_logging(LOG_LEVEL, WORKSPACE / LOGS_DIR / f"{stamp}.log")
-        return session(config, stamp, message, say, issue)
+        return session(config, stamp, message, told, issue)

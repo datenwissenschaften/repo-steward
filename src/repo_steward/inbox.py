@@ -1,16 +1,18 @@
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from loguru import logger
 
 from repo_steward.digest import Digest
-from repo_steward.discord import Channel
+from repo_steward.discord import Channel, posted_at
 from repo_steward.notes import OPENED_MARK
 from repo_steward.state import ALERT, OWNER_REQUEST, Request, load_state, new_id, save_state
 from repo_steward.threads import FOLLOW_UP, Threads, title
 
 QUEUED = "⏳ Queued: the maintainer is busy and starts on this as soon as it is free."
 STATE_FILE = "inbox.json"
+REPLIES_STAY = timedelta(days=1)
 OUTAGE = "🚨 {text}"
 ALERT_REQUEST = (
     "Find and fix the cause of this Bugsink issue; its short id opens the title. "
@@ -35,8 +37,8 @@ class Inbox:
     # a message of the owner in their channel: a command is answered at once, anything else gets a thread
     def ask(self, message: str, text: str) -> None:
         if (answer := self.commands(text)) is not None:
+            self.state.replies.append(self.channel.reply(message, answer))
             self.save()
-            self.channel.reply(message, answer)
             return
         self.request(self.channel.thread(message, title(text)), text)
 
@@ -71,7 +73,8 @@ class Inbox:
     def pending(self, thread: str) -> bool:
         return any(request.thread == thread for request in self.state.pending)
 
-    # after the digest a thread with nothing left goes: no request of it waits, it is no open alert or paused plan,
+    # after the digest a thread with nothing left goes, and so does an answer to a command a day old: no request of
+    # the thread waits, it is no open alert or paused plan,
     # and no pull request of it waits for its merge
     def settle(self) -> None:
         stopped = {stop.thread for stop in self.state.plans.stopped}
@@ -79,6 +82,10 @@ class Inbox:
             waiting = bool(kept.notes) and kept.notes[-1].text.startswith(OPENED_MARK)
             if not (self.pending(thread) or kept.alert or thread in stopped or waiting):
                 self.threads.remove(thread)
+        for reply in [reply for reply in self.state.replies if posted_at(reply) < datetime.now(UTC) - REPLIES_STAY]:
+            self.channel.delete(reply)
+            self.state.replies.remove(reply)
+            self.save()
 
     def resume(self, thread: str, note: str) -> None:
         if self.pending(thread):

@@ -458,4 +458,15 @@ def test_a_digest_file_of_0_7_1_keeps_the_day_it_posted_and_drops_its_lines(tmp_
     old = {"posted": "2026-12-23", "lines": {"Merged": ["🔀 Merged x: y"], "Fixed": [], "Decided": []}}
     (tmp_path / "digest.json").write_text(json.dumps(old), encoding="utf-8")
 
-    assert inbox(tmp_path).digest.day == fresh("2026-12-23")
+    assert inbox(tmp_path).digest.day == fresh("2026-12-23", [])
+
+
+def test_a_state_of_0_9_keeps_its_threads_and_has_no_replies_or_mentions(tmp_path: Path) -> None:
+    thread = {"alert": True, "text": "OPS-1", "opened": "2026-12-23T08:00:00+00:00", "notes": [], "discord": "77"}
+    plans = {"paused": False, "first": None, "plan": None, "step": None, "pull": None, "note": None, "failures": 0}
+    old = {"pending": [], "threads": {"t1": thread}, "plans": {**plans, "stopped": []}}
+    (tmp_path / STATE_FILE).write_text(json.dumps(old), encoding="utf-8")
+
+    state = load_state(tmp_path / STATE_FILE)
+
+    assert state.replies == [] and state.threads["t1"].mentions == [] and state.threads["t1"].discord == "77"
