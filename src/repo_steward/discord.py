@@ -65,8 +65,17 @@ class Channel:
         return self.send(self.id, body)
 
     # the steward deletes only its own messages; one already gone is fine
-    def delete(self, message: str) -> None:
-        self.removed(f"/channels/{self.id}/messages/{message}")
+    # a message someone pinned stays: the owner keeps it on purpose; True when it is gone
+    def delete(self, message: str) -> bool:
+        path = f"/channels/{self.id}/messages/{message}"
+        with self.client() as discord:
+            found = discord.get(path)
+        if found.status_code == httpx.codes.NOT_FOUND:
+            return True
+        if found.raise_for_status().json()["pinned"]:
+            return False
+        self.removed(path)
+        return True
 
     # deleting a thread takes the messages in it, not the message it started on
     def delete_thread(self, thread: str) -> None:

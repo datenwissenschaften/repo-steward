@@ -4,6 +4,12 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-23
+
+### Fixed
+
+- A message someone pinned stays: the steward reads a message before it deletes it, and keeps it, and an outage's thread with it, once it is pinned.
+
 ## [0.10.0] - 2026-12-23
 
 ### Added

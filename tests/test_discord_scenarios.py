@@ -452,8 +452,13 @@ def resolves(desk: Desk) -> None:
 
 @then("the outage's message and its thread are deleted")
 def outage_deleted(desk: Desk) -> None:
-    assert discord_of(desk).deleted == [desk["outage"], f"{CHANNEL}/messages/{desk['outage']}"]
+    assert discord_of(desk).deleted == [f"{CHANNEL}/messages/{desk['outage']}", desk["outage"]]
     alert_gone(desk)
+
+
+@given("the owner pinned the outage")
+def outage_pinned(desk: Desk) -> None:
+    discord_of(desk).pinned.add(desk["outage"])
 
 
 @then("nothing is deleted")

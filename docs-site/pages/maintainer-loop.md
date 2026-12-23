@@ -95,7 +95,7 @@ Sessions decide on their own. Their `escalate(kind, what, step)` tool is the onl
 
 ## Tidy channel
 
-The steward deletes its own messages once they are done, and never what the owner wrote:
+The steward deletes its own messages once they are done, and never what the owner wrote or a message someone pinned:
 
 - an outage and its Discord thread once Bugsink resolves the issue, unless the owner wrote in the thread;
 - an escalation when the thread of its request goes; one of a plan session has no thread and stays;
