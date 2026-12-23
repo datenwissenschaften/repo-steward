@@ -21,14 +21,18 @@ SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|DSN|JWT|DATABASE_URL", re.I
 SHORTEST_SECRET = 8
 FILTERED = "[Filtered]"
 LOG_LEVEL = "INFO"
+LOGS_MODE = 0o700
 WORKSPACE = Path("/workspace")
 LOG_FORMAT = "<green>{time:YYYY-MM-DD HH:mm:ss}</green> | <level>{level: <8}</level> | <level>{message}</level>"
 
 
 def setup_logging(level: str, log_file: Path) -> None:
+    # the session user runs untrusted work and must not read what the steward logs
+    log_file.parent.chmod(LOGS_MODE)
     logger.remove()
-    logger.add(sys.stderr, format=LOG_FORMAT, level=level)
-    logger.add(log_file, format=LOG_FORMAT, level=level)
+    # loguru's diagnose prints a traceback's local values, which hold tokens
+    logger.add(sys.stderr, format=LOG_FORMAT, level=level, diagnose=False)
+    logger.add(log_file, format=LOG_FORMAT, level=level, diagnose=False)
     if DSN_VARIABLE in os.environ:
         loguru = LoguruIntegration(event_format=EVENT_FORMAT, breadcrumb_format=EVENT_FORMAT)
         secrets = secret_values(os.environ)
