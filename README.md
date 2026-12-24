@@ -39,7 +39,7 @@ repo-steward keeps my search, stream, website and lakehouse running, fixes my er
 ## How it works
 
 ```text
-Discord ─┐                        ┌─ Claude Code session as the agent user, with the shipped and your own skills
+Discord ─┐                        ┌─ Claude Code session as the agent user, with the shipped skills, Kanso and yours
 Bugsink ─┼─▶ inbox ─▶ one queue ─┤        │ commit + report
 plans   ─┘     │                  │        ▼
                │                  └─ checks from your rules file ─▶ pull request
@@ -53,13 +53,15 @@ plans   ─┘     │                  │        ▼
 | `repo-steward run` | One session on the most important work, for a cron |
 | `repo-steward ask --message "…"` | One session on a request |
 
-Sessions run as a separate `agent` user through the [`deploy/sandbox`](deploy/sandbox) wrappers. The agent never sees the steward's tokens and clones only the steward's bare mirror. The steward pushes the checked commit itself. [`deploy/Dockerfile`](deploy/Dockerfile) builds the image.
+Sessions run as a separate `agent` user through the [`deploy/sandbox`](deploy/sandbox) wrappers. The agent never sees the steward's tokens and clones only the steward's bare mirror. The steward pushes the checked commit itself, once gitleaks finds no secret in it. [`deploy/Dockerfile`](deploy/Dockerfile) builds the image.
 
 ## Locks on the workshop door
 
 - **Only the owner's messages count.** Only messages by `discord.owner` become requests. Posts are redacted and mention nobody, except an escalation, which mentions the owner.
 - **The steward never holds the signing key.** Ops gates run only a signed verb table, and the key lives on your backend. The backend signs main's table only if it keeps its reach: same user, hosts, programs and protected apps. A session can add verbs over existing programs, never widen its reach.
 - **The agent never sees a secret.** Sessions and checks run as the `agent` user.
+- **No secret leaves the workshop.** Before every push, gitleaks scans the new commits in the mirror with the `.gitleaks.toml` on `main`. A finding, or no gitleaks, stops the push.
+- **Kanso is always the latest.** Every session downloads the latest [Kanso](https://github.com/datenwissenschaften/kanso) release. No download, no session.
 
 ## Level 1: Configure
 
