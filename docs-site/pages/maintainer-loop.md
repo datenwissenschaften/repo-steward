@@ -31,9 +31,9 @@ One session runs at a time. Waiting requests show *⏳ Queued*.
 
 ## A session
 
-A session is one Claude Code run in the agent's checkout, on a fresh branch `{branch_prefix}{timestamp}`, such as `maintainer/2026-12-03T0910`. Its prompt holds your brief, the team's instructions, the red CI on `main`, the steward's open pull requests and the checks to pass. It gets the shipped skills (fix-a-bug, ci-triage, focused-tdd, systematic-debugging and more), your skills from `repository.skills`, and read access to `sessions.readable`. It has `sessions.minutes` to commit a change with a test and write a report.
+A session is one Claude Code run in the agent's checkout, on a fresh branch `{branch_prefix}{timestamp}`, such as `maintainer/2026-12-03T0910`. Its prompt holds your brief, the team's instructions, the red CI on `main`, the steward's open pull requests and the checks to pass. It gets the shipped skills (fix-a-bug, ci-triage, focused-tdd, systematic-debugging and more), the latest [Kanso](https://github.com/datenwissenschaften/kanso) release, downloaded fresh for every session, your skills from `repository.skills`, and read access to `sessions.readable`. It has `sessions.minutes` to commit a change with a test and write a report.
 
-Sessions run as `agent` through the [`deploy/sandbox`](https://github.com/datenwissenschaften/repo-steward/tree/main/deploy/sandbox) wrappers. The agent clones only the steward's bare mirror, never sees the GitHub token and can't push. The steward pushes the checked commit.
+Sessions run as `agent` through the [`deploy/sandbox`](https://github.com/datenwissenschaften/repo-steward/tree/main/deploy/sandbox) wrappers. The agent clones only the steward's bare mirror, never sees the GitHub token and can't push. The steward pushes the checked commit. If Kanso's release can't be downloaded, the session doesn't start and the thread says why.
 
 ## Checks, then a pull request
 
@@ -41,6 +41,8 @@ Before a pull request opens:
 
 1. **A report.** No report, no pull request. The report becomes its description.
 2. **The checks again.** Every command in the `## Checks` section of your rules file on `main` runs again, as listed, as `agent`. One failure drops the commit and its reason goes to the next session.
+
+3. **A secret scan.** `gitleaks git` scans the new commits in the steward's mirror with the `.gitleaks.toml` on `main`, so a commit can't allowlist its own secret. A finding, or no gitleaks on the image, stops the push and the thread says why.
 
 A passing commit is pushed and the thread shows *🔀 Opened*. A dropped commit is retried once with its reason. After a second failure in a row, the thread and the digest say why.
 

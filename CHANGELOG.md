@@ -4,6 +4,13 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-24
+
+### Added
+
+- Every session gets the latest Kanso release, downloaded fresh from GitHub next to the shipped skills. If the download fails, the session doesn't start.
+- The steward scans the new commits with gitleaks before every push, in its mirror and with the `.gitleaks.toml` on `main`. A finding, or no gitleaks on the image, stops the push.
+
 ## [0.11.2] - 2026-12-24
 
 ### Fixed

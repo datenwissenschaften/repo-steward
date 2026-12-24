@@ -36,6 +36,9 @@ All must pass before a commit:
 - `uv run something-else`
 """
 IDENTITY = ["-c", "user.name=maintainer", "-c", "user.email=maintainer@example.com"]
+# split, so the scan of this repository does not find the token the tests commit
+LEAKED = "gh" + "p_Zq7Lm2Xv9Rt4Kp8Wn3Hs6Jd1Fb5Gc0Ya7UeQ"
+ALLOWED = "[extend]\nuseDefault = true\n\n[[allowlists]]\npaths = ['''settings\\.py$''']\n"
 
 
 def run(path: Path, *arguments: str) -> str:
@@ -124,3 +127,43 @@ def test_the_repository_is_checked_with_the_commands_its_rules_list_on_main(repo
 def test_rules_without_checks_are_refused() -> None:
     with pytest.raises(ValueError, match="no ## Checks"):
         listed_checks("AGENTS.md", "# AGENTS.md\n\n## Python\n\n- `uv run x`\n")
+
+
+def leak(repo: Repo) -> str:
+    (repo.path / "settings.py").write_text(f'GITHUB_TOKEN = "{LEAKED}"\n', encoding="utf-8")
+    run(repo.path, "add", "settings.py")
+    run(repo.path, "commit", "--quiet", "-m", "feat: settings")
+    collect(repo, BRANCH)
+    return run(repo.path, "rev-parse", BRANCH).strip()
+
+
+def test_a_commit_with_a_secret_never_reaches_github(repo: Repo) -> None:
+    leaked = leak(repo)
+
+    with pytest.raises(RuntimeError, match="gitleaks"):
+        push(repo, "token", BRANCH, leaked)
+    assert BRANCH not in mirror_git(repo, "ls-remote", "origin")
+
+
+def test_the_secret_scan_follows_the_allowlist_on_main(repo: Repo, tmp_path: Path) -> None:
+    seed = tmp_path / "seed"
+    (seed / ".gitleaks.toml").write_text(ALLOWED, encoding="utf-8")
+    run(seed, "add", ".gitleaks.toml")
+    run(seed, "commit", "--quiet", "-m", "chore: allowlist")
+    run(seed, "push", "--quiet", "origin", "HEAD:main")
+    run(repo.mirror, "fetch", "--quiet", "origin", "+refs/heads/main:refs/heads/main")
+    leaked = leak(repo)
+
+    push(repo, "token", BRANCH, leaked)
+
+    assert mirror_git(repo, "ls-remote", "origin", BRANCH).split()[0] == leaked
+
+
+def test_nothing_is_pushed_without_the_secret_scan(repo: Repo, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(repos, "GITLEAKS", "gitleaks-not-installed")
+    commit(repo.path, "change.py")
+    collect(repo, BRANCH)
+
+    with pytest.raises(FileNotFoundError):
+        push(repo, "token", BRANCH, run(repo.path, "rev-parse", BRANCH).strip())
+    assert BRANCH not in mirror_git(repo, "ls-remote", "origin")

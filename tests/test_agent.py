@@ -1,4 +1,5 @@
 import asyncio
+import zipfile
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -12,8 +13,18 @@ from repo_steward.config import Config
 from repo_steward.limits import UsageLimit
 
 
-def test_the_session_gets_exactly_the_shipped_skills(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def released_kanso(tmp_path: Path) -> Path:
+    archive = tmp_path / "kanso.zip"
+    with zipfile.ZipFile(archive, "w") as release:
+        release.writestr("kanso/SKILL.md", "Test first, then the smallest change.")
+    return archive
+
+
+def test_the_session_gets_exactly_the_shipped_skills_and_the_latest_kanso(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(repos, "AS_AGENT", ())
+    monkeypatch.setattr(agent, "KANSO", released_kanso(tmp_path).as_uri())
     skills = tmp_path / "skills"
     (skills / "fix-a-bug").mkdir(parents=True)
     (skills / "fix-a-bug" / "SKILL.md").write_text("Find the root cause.", encoding="utf-8")
@@ -25,8 +36,26 @@ def test_the_session_gets_exactly_the_shipped_skills(tmp_path: Path, monkeypatch
     install_skills(skills, None, cwd)
 
     installed = sorted(path.relative_to(cwd).as_posix() for path in (cwd / ".claude").rglob("*"))
-    assert installed == [".claude/skills", ".claude/skills/fix-a-bug", ".claude/skills/fix-a-bug/SKILL.md"]
+    assert installed == [
+        ".claude/skills",
+        ".claude/skills/fix-a-bug",
+        ".claude/skills/fix-a-bug/SKILL.md",
+        ".claude/skills/kanso",
+        ".claude/skills/kanso/SKILL.md",
+    ]
     assert (cwd / ".claude" / "skills" / "fix-a-bug" / "SKILL.md").read_text(encoding="utf-8") == "Find the root cause."
+    assert (cwd / ".claude" / "skills" / "kanso" / "SKILL.md").read_text(encoding="utf-8").startswith("Test first")
+
+
+def test_a_session_without_kanso_never_starts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(repos, "AS_AGENT", ())
+    monkeypatch.setattr(agent, "KANSO", (tmp_path / "missing.zip").as_uri())
+    skills = tmp_path / "skills"
+    skills.mkdir()
+    (tmp_path / "repos").mkdir()
+
+    with pytest.raises(RuntimeError, match="curl"):
+        install_skills(skills, None, tmp_path / "repos")
 
 
 def test_a_usage_limit_ends_the_session_with_its_reset(monkeypatch: pytest.MonkeyPatch) -> None:

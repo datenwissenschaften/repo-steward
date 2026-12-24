@@ -18,6 +18,8 @@ TIMED_OUT = 124
 STOP_LEFTOVERS = ("sh", "-c", "kill -KILL -1 2>/dev/null || true")
 CHECKS_SECTION = re.compile(r"^## Checks\n(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
 COMMAND = re.compile(r"`([^`]+)`")
+GITLEAKS = "gitleaks"
+GITLEAKS_CONFIG = ".gitleaks.toml"
 
 
 @dataclass(slots=True, frozen=True)
@@ -106,9 +108,25 @@ def title(repo: Repo, branch: str) -> str:
     return mirror_git(repo, "log", "-1", "--format=%s", branch).strip()
 
 
+# main's config, so a commit can never allowlist its own secret
+def scan_secrets(repo: Repo, commit: str) -> None:
+    config: dict[str, str] = {}
+    if mirror_git(repo, "ls-tree", "--name-only", MAIN, GITLEAKS_CONFIG):
+        config["GITLEAKS_CONFIG_TOML"] = mirror_git(repo, "show", f"{MAIN}:{GITLEAKS_CONFIG}")
+    result = subprocess.run(
+        [GITLEAKS, "git", "--redact", "--no-banner", f"--log-opts={commit} --not {MAIN}", str(repo.mirror)],
+        capture_output=True,
+        text=True,
+        env={**os.environ, **config},
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"{repo.name}: gitleaks refused {commit}\n{result.stdout}{result.stderr}")
+
+
 def push(repo: Repo, token: str, branch: str, commit: str) -> None:
     if mirror_git(repo, "rev-parse", branch).strip() != commit:
         raise RuntimeError(f"{repo.name}: {branch} is not the checked commit {commit}")
+    scan_secrets(repo, commit)
     github_git(token, "-C", str(repo.mirror), "push", "--quiet", "origin", f"{commit}:refs/heads/{branch}")
 
 

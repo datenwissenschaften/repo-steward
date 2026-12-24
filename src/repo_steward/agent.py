@@ -22,6 +22,7 @@ from repo_steward.repos import ROOT, agent_run
 
 TOOLS = ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "Agent", "Skill"]
 SKILLS = Path(__file__).with_name("skills")
+KANSO = "https://github.com/datenwissenschaften/kanso/releases/latest/download/kanso.zip"
 PROJECT_SETTINGS = ".claude"
 CLAUDE_AS_AGENT = Path("/usr/local/bin/claude-as-agent")
 SECONDS_PER_MINUTE = 60
@@ -74,12 +75,16 @@ def answer_options(model: str, cwd: Path) -> ClaudeAgentOptions:
     )
 
 
-# the product's own skills join the shipped ones, so a product skill may replace a shipped one of the same name
+# kanso comes fresh from its latest release, and the product's skills last, so they may replace a shipped one
 def install_skills(skills: Path, product: Path | None, cwd: Path) -> None:
     project = cwd / PROJECT_SETTINGS
+    kanso = project / Path(KANSO).name
     agent_run(ROOT, "rm", "--recursive", "--force", "--", str(project))
     agent_run(ROOT, "mkdir", "--", str(project))
     agent_run(ROOT, "cp", "--recursive", "--", str(skills), str(project / SKILLS.name))
+    agent_run(ROOT, "curl", "--fail", "--silent", "--show-error", "--location", "--output", str(kanso), KANSO)
+    agent_run(ROOT, "unzip", "-q", str(kanso), "-d", str(project / SKILLS.name))
+    agent_run(ROOT, "rm", "--", str(kanso))
     if product is not None:
         agent_run(ROOT, "cp", "--recursive", "--", f"{product}/.", str(project / SKILLS.name))
 
