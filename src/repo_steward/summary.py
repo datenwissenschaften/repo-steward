@@ -27,9 +27,11 @@ Issue {short_id} in {project}, level {level}: {title}
 The newest event:
 {trace}"""
 DIGEST_PROMPT = """Word the steward's daily digest for its owner, who reads it on a phone between other work. The
-JSON below holds its sections, one fact a line. Rewrite every line in at most 12 plain words that say what happened:
-keep each Markdown link, short id, name and number exactly as written, invent nothing and leave out jargon. Keep the
-sections, their order and the number of lines in each. Answer with the JSON object only.
+JSON below holds its sections, one fact a line. Rewrite every line in at most 12 plain words that say
+what changed for players and users, or what the owner must do, such as "#221 the homepage is now a game title
+screen". Keep each Markdown link and pull request number, and invent nothing. No commit hashes, HTTP codes, internal
+names or table jargon.
+Keep the sections, their order and the number of lines in each. Answer with the JSON object only.
 
 {facts}"""
 SECTIONS = TypeAdapter(Sections)

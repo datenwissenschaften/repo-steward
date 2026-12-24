@@ -15,11 +15,13 @@ KINDS = {"outage": "🚨 Outage", "money_or_account": "💳 Money or account", "
 ABOUT = (
     "Mention the owner in their Discord channel, the only way to reach them. Only for: kind `outage`, a public outage "
     "over 15 minutes you cannot fix; `money_or_account`, anything that needs money, an account, a login or a "
-    "registrar; `security`, a security incident. `what` says what happened in at most 12 words; `step` is the one "
-    "step only the owner can take, as short as it can be, with the address or command it needs."
+    "registrar; `security`, a security incident. `what` says in plain words what happened, in at most 12; `step` is "
+    "the one step only the owner can take, in plain words, with a link only when the owner must click it, such as "
+    "`Renew it here: <link>`. No commit hashes, HTTP codes or internal names, and never a bypass of a branch rule or "
+    "other protection."
 )
-# a headline, then the one step: the owner reads it on a phone between other work
-MENTION = "{kind}: {what}\n👉 {step}"
+# one line, the kind, what happened and the one step: the owner reads it on a phone between other work
+MENTION = "{kind}: {what} {step}"
 TOLD = "The owner is mentioned in their channel."
 UNKNOWN = "No escalation: kind is one of {kinds}. Decide anything else yourself and say so in your answer."
 

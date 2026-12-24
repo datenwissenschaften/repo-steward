@@ -102,7 +102,7 @@ Feature: Discord is the owner's only surface
     When a pull request merges
     Then the digest tells that the backend refused the table and why
 
-  Scenario: An escalation reads as a headline and the one step
+  Scenario: An escalation reads as one line: the kind, what happened and the owner's one step
     When a session escalates "money_or_account"
     Then the mention is the kind and what happened, then the owner's one step
 

@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from claude_agent_sdk import ClaudeAgentOptions
 
-from repo_steward import prompt, summary
+from repo_steward import escalations, prompt, summary
 from repo_steward.config import Config
 from repo_steward.issues import Issue
 from repo_steward.prompt import quoted
@@ -106,3 +106,21 @@ def test_a_product_without_a_goal_metric_never_mentions_one(config: Config, tmp_
     shown = rendered(config.model_copy(update={"repository": repository}), tmp_path)
 
     assert "goal metric" not in shown and "\n\n\n" not in shown.split("## This run")[0]
+
+
+def test_the_digest_says_in_plain_words_what_changed_for_players_or_what_the_owner_must_do() -> None:
+    asked = " ".join(summary.DIGEST_PROMPT.split())
+
+    assert "what changed for players" in asked and "what the owner must do" in asked
+    assert "No commit hashes, HTTP codes, internal names or table jargon" in asked
+    assert "exactly as written" not in asked
+
+
+def test_an_escalation_asks_in_plain_words_with_a_link_only_to_click_and_never_for_a_bypass() -> None:
+    about = escalations.ABOUT
+    guide = " ".join(prompt.DISCORD.read_text(encoding="utf-8").split())
+
+    assert "plain words" in about and "a link only when the owner must click it" in about
+    assert "never a bypass of a branch rule or other protection" in about
+    assert "address or command" not in about
+    assert "Never ask the owner to bypass a branch rule" in guide

@@ -4,6 +4,13 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-24
+
+### Changed
+
+- The digest says in plain words what changed for players and users, or what the owner must do, such as "#221 the homepage is now a game title screen": no commit hashes, HTTP codes, internal names or table jargon. Markdown links and pull request numbers stay.
+- An escalation is one line in plain words, the kind, what happened and the owner's one step, with a link only when the owner must click it, such as "💳 Money or account: the article token runs out on 26 Dec. Renew it here: <link>". It never asks the owner to bypass a branch rule or other protection.
+
 ## [0.12.0] - 2026-12-24
 
 ### Added
