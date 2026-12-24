@@ -1,6 +1,6 @@
 {
   "name": "repo-steward",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "The maintainer skills of repo-steward: fix a bug, triage CI, focused TDD, review, debugging, server ops and the owner's requests.",
   "license": "MIT",
   "author": {

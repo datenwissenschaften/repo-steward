@@ -317,7 +317,7 @@ def escalates(desk: Desk, kind: str) -> None:
 @then("the mention is the kind and what happened, then the owner's one step")
 def mention_layout(desk: Desk) -> None:
     [(_, body)] = discord_of(desk).posted
-    assert body["content"] == f"<@{OWNER}> 💳 Money or account: {WHAT}\n👉 {STEP}"
+    assert body["content"] == f"<@{OWNER}> 💳 Money or account: {WHAT} {STEP}"
     assert desk["mentions"] == [str(discord_of(desk).next)]
 
 
