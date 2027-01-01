@@ -1,0 +1,1044 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="An autonomous AI maintainer that runs your repository: it works your plans one pull request at a time, Claude builds, CI decides, and Discord tells you what it did.">
+      
+      
+      
+        <link rel="canonical" href="https://docs.datenwissenschaften.com/repo-steward/maintainer-loop/">
+      
+      
+      
+      
+        <link rel="prev" href="../getting-started/">
+      
+      
+        <link rel="next" href="../reference/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="zensical-0.1.5">
+    
+    
+      
+        <title>The maintainer loop - repo-steward</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.5cb9f1ba.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce(((e,t)=>(e<<5)-e+t.charCodeAt(0)),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="repo-steward" class="md-header__button md-logo" aria-label="repo-steward" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            repo-steward
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              The maintainer loop
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/datenwissenschaften/repo-steward" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    datenwissenschaften/repo-steward
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="repo-steward" class="md-nav__button md-logo" aria-label="repo-steward" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-book-open" viewBox="0 0 24 24"><path d="M12 5v16M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></svg>
+
+    </a>
+    repo-steward
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/datenwissenschaften/repo-steward" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    datenwissenschaften/repo-steward
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Getting started
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The maintainer loop
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The maintainer loop
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#where-work-comes-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where work comes from
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-session" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A session
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checks-then-a-pull-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Checks, then a pull request
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-merge-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The merge gate
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#plans" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Plans
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limits-and-quiet-windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Limits and quiet windows
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bugsink-alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Bugsink alerts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#server-repairs-through-ops-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Server repairs through ops-gate
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#escalations" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Escalations
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tidy-channel" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tidy channel
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-digest" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The digest
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Configuration reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../retrospeedlab/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  In production at RetroSpeedLab
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/datenwissenschaften/repo-steward/blob/main/CHANGELOG.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changelog
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/datenwissenschaften/repo-steward/blob/main/SECURITY.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Security
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://github.com/datenwissenschaften/repo-steward/blob/main/CONTRIBUTING.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#where-work-comes-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where work comes from
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-session" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        A session
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#checks-then-a-pull-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Checks, then a pull request
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-merge-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The merge gate
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#plans" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Plans
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#limits-and-quiet-windows" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Limits and quiet windows
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#bugsink-alerts" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Bugsink alerts
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#server-repairs-through-ops-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Server repairs through ops-gate
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#escalations" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Escalations
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tidy-channel" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tidy channel
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-digest" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The digest
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+  
+
+
+<h1 id="the-maintainer-loop">The maintainer loop<a class="headerlink" href="#the-maintainer-loop" title="Permanent link">&para;</a></h1>
+<p>The gears behind every request: where work comes from, how it is checked, and when it merges.</p>
+<p><code>repo-steward inbox</code> is one long-running process. Every <code>sessions.poll_seconds</code> it polls its sources, starts the next session if none runs, and checks open pull requests. All state changes run on one thread, so the channel, sessions and polls never race. Once a day it posts the digest.</p>
+<pre class="mermaid"><code>flowchart LR
+    discord[Discord request or reply] --&gt; queue
+    bugsink[Bugsink alert] --&gt; queue
+    queue[One queue] --&gt; session[Session as the agent user]
+    plans[Next open plan step] -- when the queue is empty --&gt; session
+    session --&gt; checks[Checks from the rules file]
+    checks --&gt; pull[Pull request]
+    pull --&gt; gate{Merge gate, every 2 minutes}
+    gate -- green, approved if reviewed, no quiet window --&gt; merged[Squash merge]
+    gate -- red --&gt; retry[Closed, back to the queue with its logs]</code></pre>
+<h2 id="where-work-comes-from">Where work comes from<a class="headerlink" href="#where-work-comes-from" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Source</th>
+<th>Becomes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>An owner message in the Discord channel</td>
+<td>A request, answered in a thread; a reply there continues the work</td>
+</tr>
+<tr>
+<td>An open issue by <code>repository.owner</code> with <code>repository.issue_label</code></td>
+<td>An instruction every session reads first</td>
+</tr>
+<tr>
+<td>A red CI on <code>main</code></td>
+<td>Top work, with the failed steps of its log</td>
+</tr>
+<tr>
+<td>An open <a href="https://www.bugsink.com">Bugsink</a> issue</td>
+<td>A thread and a session that fixes it</td>
+</tr>
+<tr>
+<td>An open step of a Kanso implementation plan</td>
+<td>One session and one pull request, when nothing else waits</td>
+</tr>
+</tbody>
+</table>
+<p>One session runs at a time. Waiting requests show <em>⏳ Queued</em>.</p>
+<h2 id="a-session">A session<a class="headerlink" href="#a-session" title="Permanent link">&para;</a></h2>
+<p>A session is one Claude Code run in the agent's checkout, on a fresh branch <code>{branch_prefix}{timestamp}</code>, such as <code>maintainer/2026-12-03T0910</code>. Its prompt holds your brief, the team's instructions, the red CI on <code>main</code>, the steward's open pull requests and the checks to pass. It gets the shipped skills (fix-a-bug, ci-triage, focused-tdd, systematic-debugging and more), the latest <a href="https://github.com/datenwissenschaften/kanso">Kanso</a> release, downloaded fresh for every session, your skills from <code>repository.skills</code>, and read access to <code>sessions.readable</code>. It has <code>sessions.minutes</code> to commit a change with a test and write a report.</p>
+<p>Sessions run as <code>agent</code> through the <a href="https://github.com/datenwissenschaften/repo-steward/tree/main/deploy/sandbox"><code>deploy/sandbox</code></a> wrappers. The agent clones only the steward's bare mirror, never sees the GitHub token and can't push. The steward pushes the checked commit. If Kanso's release can't be downloaded, the session doesn't start and the thread says why.</p>
+<h2 id="checks-then-a-pull-request">Checks, then a pull request<a class="headerlink" href="#checks-then-a-pull-request" title="Permanent link">&para;</a></h2>
+<p>Before a pull request opens:</p>
+<ol>
+<li><strong>A report.</strong> No report, no pull request. The report becomes its description.</li>
+<li>
+<p><strong>The checks again.</strong> Every command in the <code>## Checks</code> section of your rules file on <code>main</code> runs again, as listed, as <code>agent</code>. One failure drops the commit and its reason goes to the next session.</p>
+</li>
+<li>
+<p><strong>A secret scan.</strong> <code>gitleaks git</code> scans the new commits in the steward's mirror with the <code>.gitleaks.toml</code> on <code>main</code>, so a commit can't allowlist its own secret. A finding, or no gitleaks on the image, stops the push and the thread says why.</p>
+</li>
+</ol>
+<p>A passing commit is pushed and the thread shows <em>🔀 Opened</em>. A dropped commit is retried once with its reason. After a second failure in a row, the thread and the digest say why.</p>
+<h2 id="the-merge-gate">The merge gate<a class="headerlink" href="#the-merge-gate" title="Permanent link">&para;</a></h2>
+<p>Every two minutes the steward checks each open pull request from a branch of the repository: its own (<code>branch_prefix</code>) and others, such as one a local Claude session opened. Forks never merge. It squash-merges and deletes the branch only when:</p>
+<ul>
+<li><strong>CI passed</strong> on the head commit;</li>
+<li><strong>no quiet window</strong> is open;</li>
+<li><strong>the reviewer approves</strong>, if the pull request touches a path starting with one of <code>review.paths</code>, such as <code>.github/</code> or <code>deploy/ops/</code>. <code>review.command</code> runs once per head on the diff and the verdict goes on the pull request. An objection to the steward's own pull request closes it and requeues the thread with the objection. It waits for your merge, with one mention, when the next pull request of that thread draws an objection too, when it is another session's, or when the reviewer can't run. The mention names the pull request, its paths and the one step to take, and goes away once it merges, closes or gets a new head. With <code>review: null</code> every green pull request merges.</li>
+</ul>
+<p>Its own pull request with red CI is closed, the branch deleted, and the thread requeued with the failed logs. If the failure is unrelated to the change, the session fixes the tests or CI setup instead. A conflict with <code>main</code> gets the same treatment, since GitHub runs no CI for it: closed, and requeued to start from the current <code>main</code>.</p>
+<p>Other pull requests are never closed. If one is red or conflicts, the digest says so once, with its link.</p>
+<h2 id="plans">Plans<a class="headerlink" href="#plans" title="Permanent link">&para;</a></h2>
+<p>Between requests the steward works your <a href="https://github.com/datenwissenschaften/kanso">Kanso</a> plans through <a href="https://pypi.org/project/kanso-runner/">kanso-runner</a>. A plan is <code>docs/&lt;name&gt;-implementation-plan.md</code> on <code>main</code> with a <code>## Steps</code> list. Each item is one step; items tagged <code>(owner)</code> are left to you. A plan with only a <code>## Design</code> first gets a session that splits it into steps.</p>
+<p>Every five minutes, if no request waits, no session runs, and no quiet window or usage limit holds, the steward starts a session on the next open step. The session does exactly that step and removes it from the plan in the same commit. The next step waits for that merge.</p>
+<p>A step that fails twice pauses its plan and the digest lists it under Open, as it does the step in progress. A paused plan retries after a day, or resumes when it has no open step left, its file is gone, or you say <code>work on</code> it.</p>
+<p>Steer plans from the channel; answers come at once:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pause plans</code></td>
+<td>No plan session starts until you resume</td>
+</tr>
+<tr>
+<td><code>resume plans</code></td>
+<td>Plan sessions start again</td>
+</tr>
+<tr>
+<td><code>work on &lt;name&gt;</code></td>
+<td><code>docs/&lt;name&gt;-implementation-plan.md</code> goes first, even if paused</td>
+</tr>
+</tbody>
+</table>
+<p>With <code>plans.hold_url</code> set, the steward asks your backend before each plan session and waits while it answers <code>{"paused": true}</code>.</p>
+<h2 id="limits-and-quiet-windows">Limits and quiet windows<a class="headerlink" href="#limits-and-quiet-windows" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>Usage limits.</strong> When Claude reports a limit, sessions pause until the reset plus five minutes, or an hour if the reset is unknown. The digest says when they resume.</li>
+<li><strong>Quiet windows.</strong> <code>quiet.starts</code> lists daily start times in UTC; <code>quiet.minutes</code> is the length. No merge or plan session starts inside one. Discord requests still run.</li>
+</ul>
+<h2 id="bugsink-alerts">Bugsink alerts<a class="headerlink" href="#bugsink-alerts" title="Permanent link">&para;</a></h2>
+<p>With a <code>bugsink</code> section, every open issue in your projects (short ids starting with one of <code>bugsink.projects</code>) becomes a thread with a short summary. A Claude session with the Bugsink tools fixes it: its request names the issue and holds the newest event's stack trace, and the fix's pull request names the issue. The thread stays until Bugsink resolves the issue. A returning issue shows <em>♻️ Regressed</em>.</p>
+<p>Issues in <code>bugsink.server_projects</code> are outages. They post in the channel at once with a thread; other issues reach the owner in the digest. Their cause is on a server, such as a full disk or a stopped service, so they get no stack trace, no pull request names them, and the session repairs them with the ops tools. They count as fixed when the signal clears; others when a merged pull request names them.</p>
+<h2 id="server-repairs-through-ops-gate">Server repairs through ops-gate<a class="headerlink" href="#server-repairs-through-ops-gate" title="Permanent link">&para;</a></h2>
+<p>With an <code>ops</code> section, sessions get the verbs of your <a href="https://github.com/datenwissenschaften/ops-gate">ops-gate</a> table (<code>ops.table</code> on <code>main</code>) as tools. They reach servers only through them, over SSH with the config at <code>/ops/ssh_config</code>. Every verb runs at once. A table that still has <code>approval</code> verbs stops the steward, since no owner approves steps.</p>
+<p>Gates run only a table signed by your backend. At start and after every merge, the steward checks which table each gate runs. If one is behind main, it asks the backend to sign main's table (<code>POST /maintainer/ops-tables/{commit}</code>) and watches until the gates install it. The backend signs only a commit on <code>main</code> whose table keeps its reach, so a session can add verbs over existing programs but never widen its access. The digest reports each signing and any refusal with its reason; when the backend answers with a server error, the steward asks again ten minutes later.</p>
+<h2 id="escalations">Escalations<a class="headerlink" href="#escalations" title="Permanent link">&para;</a></h2>
+<p>Sessions decide on their own. Their <code>escalate(kind, what, step)</code> tool is the only way to mention the owner, for three kinds:</p>
+<ul>
+<li><code>outage</code>: a public outage over 15 minutes it can't fix;</li>
+<li><code>money_or_account</code>: anything needing money, an account, a login or a registrar;</li>
+<li><code>security</code>: a security incident.</li>
+</ul>
+<p>Other kinds are refused and the session decides itself. The mention is two lines, what happened and the one step only the owner can take, and goes with the request's thread.</p>
+<h2 id="tidy-channel">Tidy channel<a class="headerlink" href="#tidy-channel" title="Permanent link">&para;</a></h2>
+<p>The steward deletes its own finished messages, never the owner's or a pinned one:</p>
+<ul>
+<li>an outage and its thread once Bugsink resolves the issue, unless the owner wrote in the thread;</li>
+<li>an escalation when its request's thread goes; a plan session's escalation has no thread and stays;</li>
+<li>a held pull request's mention once it merges, closes or gets a new head;</li>
+<li>the last digest when the next one posts;</li>
+<li>a command's answer after the digest, once it is a day old.</li>
+</ul>
+<p>Message ids live in the state files, so a restart keeps them.</p>
+<h2 id="the-digest">The digest<a class="headerlink" href="#the-digest" title="Permanent link">&para;</a></h2>
+<p>Once a day, at <code>discord.digest_hour</code> in <code>discord.time_zone</code>, the steward posts one Discord embed: merged, fixed, decided since the last digest, and what is open (waiting requests, open alerts, the plan step in progress, paused plans, older Bugsink issues). A merged pull request is a link by number; a request or Bugsink issue is one line with its newest outcome. Steps on the way, tool steps and relayed Bugsink comments are left out. Open alerts share one line, as do plans paused for the same reason.</p>
+<p><code>sessions.summary_model</code> shortens the wording. If it hits its limit, gives no answer, or drops a line, section or link, the facts go out as they are. A digest too long for one embed continues in the next. The digest mentions nobody. Afterwards, threads with nothing left to do are closed; a later reply in one starts new work there.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../getting-started/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Getting started">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Getting started
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../reference/" class="md-footer__link md-footer__link--next" aria-label="Next: Configuration reference">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Configuration reference
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Released under the MIT licence. © 2026 Dr. Franke Datenwissenschaften OÜ
+    </div>
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://www.datenwissenschaften.com" target="_blank" rel="noopener" title="Dr. Franke Datenwissenschaften OÜ" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M351.9 280H161c2.9 64.5 17.2 123.9 37.5 167.4 11.4 24.5 23.7 41.8 35.1 52.4 11.2 10.5 18.9 12.2 22.9 12.2s11.7-1.7 22.9-12.2c11.4-10.6 23.7-28 35.1-52.4 20.3-43.5 34.6-102.9 37.5-167.4zm-191-48h190.9c-2.8-64.5-17.1-123.9-37.4-167.4-11.4-24.4-23.7-41.8-35.1-52.4C268.1 1.7 260.4 0 256.4 0s-11.7 1.7-22.9 12.2c-11.4 10.6-23.7 28-35.1 52.4-20.3 43.5-34.6 102.9-37.5 167.4m-48 0c3.5-85.6 25.6-165.1 57.9-217.3C78.7 47.3 10.9 131.2 1.5 232zM1.5 280c9.4 100.8 77.2 184.7 169.3 217.3-32.3-52.2-54.4-131.7-57.9-217.3zm398.4 0c-3.5 85.6-25.6 165.1-57.9 217.3 92.1-32.7 159.9-116.5 169.3-217.3zm111.4-48C501.9 131.2 434.1 47.3 342 14.7c32.3 52.2 54.4 131.7 57.9 217.3z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["navigation.footer","content.code.copy","search.highlight"],"redirect":null,"search":"../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.ef37db6d.min.js"></script>
+      
+      
+    
+  </body>
+</html>
