@@ -67,6 +67,7 @@ class FakeGithub:
         self.files: set[str] = set()
         self.closed: list[int] = []
         self.deleted: list[str] = []
+        self.mergeable: bool | None = True
         for name in (
             "own_pulls",
             "workflow_runs",
@@ -77,6 +78,10 @@ class FakeGithub:
             "file_at",
         ):
             monkeypatch.setattr(plans, name, getattr(self, name))
+        monkeypatch.setattr(plans, "mergeable", self.is_mergeable)
+
+    def is_mergeable(self, token: str, repository: str, number: int) -> bool | None:
+        return self.mergeable
 
     def own_pulls(self, token: str, repository: str, prefix: str) -> list[dict[str, Any]]:
         return self.pulls

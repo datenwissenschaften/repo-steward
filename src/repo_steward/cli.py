@@ -1,4 +1,5 @@
 import fcntl
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from functools import partial
@@ -45,6 +46,7 @@ from repo_steward.summary import Summaries
 from repo_steward.threads import title
 
 INBOX_LOG = "inbox.log"
+STEP_TITLE = re.compile(r"^(?P<number>\d+\.) \*\*(?P<title>[^*]+?):?\*\*")
 
 
 def unkept(message: str) -> None:
@@ -122,6 +124,13 @@ def server_steps(
     return drift.soon, (enablings.poll, drift.poll)
 
 
+# a plan step is one long line; its bold lead, such as "2. **Title:** ...", names it without cutting a sentence
+def step_title(step: str) -> str:
+    line = step.splitlines()[0]
+    found = STEP_TITLE.match(line)
+    return line if found is None else f"{found['number']} {found['title']}"
+
+
 def still_open(inbox: Inbox, sessions: Sessions, issues: IssueBoard | None, zone: ZoneInfo) -> list[str]:
     known, work = inbox.threads.known, inbox.state.plans
     waiting = dict.fromkeys(request.thread for request in inbox.state.pending)
@@ -129,7 +138,7 @@ def still_open(inbox: Inbox, sessions: Sessions, issues: IssueBoard | None, zone
     alerts = [brief(title(kept.text)) for thread, kept in known.items() if kept.alert and thread not in waiting]
     lines += [f"🚨 Bugsink: {', '.join(alerts)}"] if alerts else []
     if work.plan is not None and work.step is not None:
-        lines.append(f"📋 {work.plan}: {clipped(work.step.splitlines()[0], LONGEST_SUBJECT)}")
+        lines.append(f"📋 {work.plan}: {clipped(step_title(work.step), LONGEST_SUBJECT)}")
     stopped = [stop.name for stop in work.stopped]
     lines += [f"⏸️ Paused after a step failed twice: {', '.join(stopped)}"] if stopped else []
     lines += ["⏸️ Plans are paused"] if work.paused else []
