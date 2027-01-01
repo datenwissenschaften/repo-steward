@@ -3,6 +3,7 @@ import subprocess
 from collections.abc import Callable
 from concurrent.futures import Future
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import httpx
 from kanso_runner.plans import PLAN_PATH, Progress, chosen, open_steps, request
@@ -19,13 +20,14 @@ from repo_steward.github import (
     delete_branch,
     failure_logs,
     file_at,
+    mergeable,
     own_pulls,
     pull_state,
     workflow_runs,
 )
 from repo_steward.inbox import Inbox
 from repo_steward.limits import UsageLimit
-from repo_steward.merges import WORK_AGAIN, failures
+from repo_steward.merges import CONFLICTS, START_AGAIN, WORK_AGAIN, failures
 from repo_steward.notes import reason_of
 from repo_steward.sessions import RUN_FAILED, Sessions
 from repo_steward.state import Stop, new_id, stamp
@@ -208,15 +210,22 @@ class Plans:
             self.record.merged()
         elif not found:
             self.record.failed(CLOSED.format(url=url), AGAIN.format(reason=CLOSED.format(url=url)))
+        # CI never runs on a conflict and nobody else resolves the steward's own pull request
+        elif mergeable(self.token, self.repository, found[0]["number"]) is False:
+            self.drop(found[0])
+            self.record.failed(f"{url} {CONFLICTS}", START_AGAIN.format(url=url))
         elif ci_state(runs := workflow_runs(self.token, self.repository, found[0]["head"]["sha"])) != CI_FAILED:
             return True
         else:
-            close_pull(self.token, self.repository, found[0]["number"])
-            delete_branch(self.token, self.repository, found[0]["head"]["ref"])
+            self.drop(found[0])
             logs = failure_logs(self.token, self.repository, runs)
             again = WORK_AGAIN.format(url=url, runs=failures(runs), logs=logs)
             self.record.failed(f"CI failed on {url}: {failures(runs)}", again)
         return False
+
+    def drop(self, pull: dict[str, Any]) -> None:
+        close_pull(self.token, self.repository, pull["number"])
+        delete_branch(self.token, self.repository, pull["head"]["ref"])
 
     def finish(self, running: Future[Outcome | None]) -> None:
         if isinstance(error := running.exception(), UsageLimit):

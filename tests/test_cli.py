@@ -29,3 +29,15 @@ def test_the_digest_lists_the_waiting_requests_open_alerts_plans_and_pauses(tmp_
         "⏸️ Paused after a step failed twice: music-ab, growth",
         "⏸️ Sessions wait for the usage limit until 12:00",
     ]
+
+
+def test_the_digest_names_a_plan_step_by_its_bold_title(tmp_path: Path) -> None:
+    owner_inbox = inbox(tmp_path)
+    work = owner_inbox.state.plans
+    work.plan = "suite"
+    work.step = "2. **Equivalence classes in the tests:** the suite holds about 2,260 test functions, far past 100."
+    sessions = Sessions(owner_inbox, lambda request: None, lambda: False)
+
+    assert still_open(owner_inbox, sessions, None, ZoneInfo("Africa/Johannesburg")) == [
+        "📋 suite: 2. Equivalence classes in the tests"
+    ]

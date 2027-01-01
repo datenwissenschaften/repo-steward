@@ -4,6 +4,13 @@ All notable changes to repo-steward are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.12.2] - 2027-01-01
+
+### Fixed
+
+- A plan's pull request that conflicts with main no longer holds the plan runner forever. CI never runs on it and nobody else resolves it, so the steward closes it, deletes its branch and works the step again from the current main; the conflict counts as one failure of the step. Until now every plan waited on it, and a paused plan never got its retry after a day.
+- The digest names the plan step at work by its bold title, such as "📋 suite: 2. Equivalence classes in the tests", instead of cutting its first sentence after 60 characters.
+
 ## [0.12.1] - 2026-12-24
 
 ### Changed
